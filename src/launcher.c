@@ -21,6 +21,7 @@
 #define SETUP "deception-setup.exe"
 #define strcasecmp _stricmp
 #else
+#include <dirent.h>
 #include <errno.h>
 #include <signal.h>
 #include <strings.h>
@@ -39,7 +40,9 @@
 
 static char exe_dir[PATH_CHARS], game[PATH_CHARS], save[PATH_CHARS], cache[PATH_CHARS], dlc[PATH_CHARS], update[PATH_CHARS];
 static char boot[PATH_CHARS], profile[PATH_CHARS], isa[PATH_CHARS], log_path[PATH_CHARS];
-static char *args[64];
+static char *args[96];
+static char mod_dirs[16][PATH_CHARS];
+static int mod_dir_count;
 static int unattended; /* started from Explorer, a file manager or a shortcut: nobody reads the output */
 
 static void complain(const char *message) {
@@ -105,6 +108,72 @@ static int read_paths(const char *ini) {
     return game[0] && save[0];
 }
 
+/* Sets an environment variable unless the player set it already. */
+static void set_env(const char *name, const char *value) {
+    if (getenv(name)) return;
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 0);
+#endif
+}
+
+static int by_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+
+/* Mods: each folder of mods/ next to the exe with a mod.ini, in name order (later ones win where
+ * two change one entry). mod.ini: enabled=0 skips it; language=<n> sets the game's text language
+ * (the PS4 system language: 0 Japanese, 1 English, ...) unless DECEPTION_LANGUAGE is set. */
+static void find_mods(void) {
+    char root[PATH_CHARS], names[16][256];
+    int count = 0;
+    snprintf(root, sizeof root, "%s" SEP "mods", exe_dir);
+#ifdef _WIN32
+    wchar_t pattern[PATH_CHARS];
+    char glob[PATH_CHARS];
+    snprintf(glob, sizeof glob, "%s\\*", root);
+    if (!MultiByteToWideChar(CP_UTF8, 0, glob, -1, pattern, PATH_CHARS)) return;
+    WIN32_FIND_DATAW found;
+    HANDLE find = FindFirstFileW(pattern, &found);
+    if (find == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || found.cFileName[0] == L'.' || count == 16) continue;
+        if (WideCharToMultiByte(CP_UTF8, 0, found.cFileName, -1, names[count], sizeof names[0], NULL, NULL)) ++count;
+    } while (FindNextFileW(find, &found));
+    FindClose(find);
+#else
+    DIR *d = opendir(root);
+    if (!d) return;
+    for (struct dirent *e; (e = readdir(d));)
+        if (e->d_name[0] != '.' && count < 16 && strlen(e->d_name) < sizeof names[0]) snprintf(names[count++], sizeof names[0], "%s", e->d_name);
+    closedir(d);
+#endif
+    qsort(names, (size_t)count, sizeof names[0], by_name);
+    for (int i = 0; i < count; ++i) {
+        char dir[PATH_CHARS], ini[PATH_CHARS], line[512];
+        snprintf(dir, sizeof dir, "%s" SEP "%s", root, names[i]);
+        snprintf(ini, sizeof ini, "%s" SEP "mod.ini", dir);
+        FILE *f = fopen(ini, "rb");
+        if (!f) continue;
+        int enabled = 1;
+        char language[16] = "";
+        while (fgets(line, sizeof line, f)) {
+            char *key = line;
+            if (!memcmp(key, "\xEF\xBB\xBF", 3)) key += 3;
+            char *eq = strchr(key, '=');
+            if (!eq) continue;
+            *eq = 0;
+            key = trim(key);
+            char *value = trim(eq + 1);
+            if (!strcasecmp(key, "enabled")) enabled = strcmp(value, "0") != 0;
+            else if (!strcasecmp(key, "language")) snprintf(language, sizeof language, "%s", value);
+        }
+        fclose(f);
+        if (!enabled) continue;
+        snprintf(mod_dirs[mod_dir_count++], PATH_CHARS, "%s", dir);
+        if (language[0]) set_env("DECEPTION_LANGUAGE", language);
+    }
+}
+
 /* The first line of a small text file, or "" when it is missing. */
 static void first_line(const char *path, char *out, size_t size) {
     out[0] = 0;
@@ -144,15 +213,6 @@ static int find_exe_dir(void) {
 #endif
     *strrchr(exe_dir, SEP[0]) = 0;
     return 1;
-}
-
-static void set_env(const char *name, const char *value) {
-    if (getenv(name)) return;
-#ifdef _WIN32
-    _putenv_s(name, value);
-#else
-    setenv(name, value, 0);
-#endif
 }
 
 /* The crash watch (DECEPTION_CRASH_WATCH, on unless 0): an unattended start runs the game as a
@@ -422,12 +482,18 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     if (dlc[0]) { args[count++] = "--dlc"; args[count++] = dlc; }
     args[count++] = "--timeout"; args[count++] = "0";
     if (exists(isa)) { args[count++] = "--isa-rewrite"; args[count++] = isa; }
+    find_mods();
+    for (int i = 0; i < mod_dir_count; ++i) { args[count++] = "--mod"; args[count++] = mod_dirs[i]; }
     for (int i = 1; i < *argc && count < (int)(sizeof args / sizeof *args) - 1; ++i)
         if (strcmp((*argv)[i], "--console")) args[count++] = (*argv)[i];
     args[count] = NULL;
     printf("Launch: %s (%s)\nLaunch: game %s\nLaunch: save %s\nLaunch: cache %s\n", ini, current, game, save, cache);
     if (update[0]) printf("Launch: update %s\n", update);
     if (dlc[0]) printf("Launch: dlc %s\n", dlc);
+    /* After the log is open: the mods (src/runtime_mods.c) and the text language they set. */
+    for (int i = 0; i < mod_dir_count; ++i) printf("Launch: mod %s\n", mod_dirs[i]);
+    const char *game_language = getenv("DECEPTION_LANGUAGE");
+    printf("Launch: text language %s\n", game_language ? game_language : "1");
     *argc = count;
     *argv = args;
     return 0;

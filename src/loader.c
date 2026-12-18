@@ -620,6 +620,7 @@ int main(int argc, char **argv) {
     unsigned timeout_seconds = 10;
     const char *content_profile=NULL, *app0=NULL, *user_dir=NULL, *isa_file=NULL, *dlc_dir=NULL, *update_dir=NULL;
     const char *mounts[24]; int mount_count=0;  /* --mount guest=host: one game file or folder each */
+    const char *mod_dirs[16]; int mod_dir_count=0;  /* --mod dir: loose archive entries (runtime_mods.c) */
     /* The game's own argv after /app0/eboot.bin: --guest-arg each. */
     enum { GUEST_ARGS=16 };
     const char *guest_argv[GUEST_ARGS+2]={"/app0/eboot.bin"}; int guest_argc=1;
@@ -639,6 +640,10 @@ int main(int argc, char **argv) {
             if (mount_count==24 || !eq || eq==spec || !eq[1]) { fprintf(stderr, "Bad --mount (guest=host, at most 24): %s\n", spec); return 1; }
             mounts[mount_count++]=spec;
         }
+        else if (!strcmp(argv[i], "--mod") && i+1<argc) {
+            if (mod_dir_count==16) { fprintf(stderr, "Too many --mod (at most 16)\n"); return 1; }
+            mod_dirs[mod_dir_count++]=argv[++i];
+        }
         else if (!strcmp(argv[i], "--guest-arg") && i+1<argc) {
             if (guest_argc>GUEST_ARGS) { fprintf(stderr, "Too many --guest-arg (at most %d)\n", GUEST_ARGS); return 1; }
             guest_argv[guest_argc++]=argv[++i];
@@ -647,7 +652,7 @@ int main(int argc, char **argv) {
         else { fprintf(stderr, "Unknown option: %s\n", argv[i]); return 1; }
     }
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s boot.bin [--cpu-only] [--strict-imports] [--check-imports] [--content-profile file] [--app0 dir] [--update dir] [--user dir] [--dlc dir] [--isa-rewrite file] [--mount guest=host]... [--guest-arg arg]... [--timeout seconds] | --vulkan-only | --cpu-features | --gamepad\n", argv[0]);
+        fprintf(stderr, "Usage: %s boot.bin [--cpu-only] [--strict-imports] [--check-imports] [--content-profile file] [--app0 dir] [--update dir] [--user dir] [--dlc dir] [--isa-rewrite file] [--mount guest=host]... [--mod dir]... [--guest-arg arg]... [--timeout seconds] | --vulkan-only | --cpu-features | --gamepad\n", argv[0]);
         return 1;
     }
     if (!cpu_supported(missing, sizeof missing)) return 20;
@@ -695,6 +700,8 @@ int main(int argc, char **argv) {
             if (runtime_file_mount(guest, eq + 1)) { fprintf(stderr, "Cannot mount %s: too many mounts or host path longer than 511 characters\n", mounts[i]); return 1; }
             printf("Runtime: mount %s -> %s\n", guest, eq + 1);
         }
+        for (int i = 0; i < mod_dir_count; ++i) runtime_mods_add(mod_dirs[i]);
+        if (mod_dir_count) runtime_mods_prepare();
         char sfo[4096], id[16]="", title_id[16]="", version[16]="";
         snprintf(sfo,sizeof(sfo),"%s/sce_sys/param.sfo",update_dir && update_dir[0] ? update_dir : app0);
         if (sfo_value(sfo,"INSTALL_DIR_SAVEDATA",id,sizeof(id),NULL) || sfo_value(sfo,"TITLE_ID",id,sizeof(id),NULL))

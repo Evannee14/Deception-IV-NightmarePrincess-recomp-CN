@@ -648,8 +648,15 @@ void create_controls() {
     SetWindowTextW(ui.save.edit, save.c_str());
     // What settings.ini says now; Install writes the box's state, so unticking it brings the logos back.
     ui.skip = setup::skip_intro(ui.root, save);
-    set_status(setup::ready(ui.root) ? L"The game is set up. Press Play Game, or change the folders and press Install."
-               : paths              ? L"This version isn't set up yet. Press Install."
+    fs::path other;
+    try {
+        if (!setup::read_paths(ui.root))
+            other = setup::existing_install(ui.root);
+    } catch (const setup::Error&) {
+    }
+    set_status(setup::ready(ui.root) ? std::wstring(L"The game is set up. Press Play Game, or change the folders and press Install.")
+               : !other.empty()     ? L"Found your existing install in " + other.wstring() + L": its folders are filled in. Press Install."
+               : paths              ? std::wstring(L"This version isn't set up yet. Press Install.")
                                     : L"Choose your game dump (and its update and a DLC folder if you have them), then press Install.");
     set_busy(false);
 }

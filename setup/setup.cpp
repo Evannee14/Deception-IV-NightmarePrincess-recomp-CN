@@ -552,8 +552,56 @@ std::optional<Paths> read_paths(const fs::path& root) {
     return read_paths_file(root / L"paths.ini", root);
 }
 
+fs::path existing_install(const fs::path& root) {
+    std::error_code ec;
+    const fs::path self = clean(fs::absolute(root, ec));
+    std::vector<fs::path> candidates;
+    const fs::path parent = self.parent_path();
+    if (parent.empty() || parent == self)
+        return {};
+    candidates.push_back(parent);
+    for (const fs::path& base : {parent, parent.parent_path()}) {
+        if (base.empty())
+            continue;
+        for (fs::directory_iterator it(base, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!it->is_directory(ec))
+                continue;
+            candidates.push_back(it->path());
+            if (base == parent.parent_path())
+                continue;
+            for (fs::directory_iterator sub(it->path(), fs::directory_options::skip_permission_denied, ec), subend; !ec && sub != subend; sub.increment(ec))
+                if (sub->is_directory(ec))
+                    candidates.push_back(sub->path());
+            ec.clear();
+        }
+        ec.clear();
+    }
+    fs::path best;
+    fs::file_time_type newest{};
+    for (const fs::path& c : candidates) {
+        const fs::path folder = clean(c);
+        if (folder == self || !fs::is_regular_file(folder / kGameExe, ec))
+            continue;
+        try {
+            if (!read_paths(folder))
+                continue;
+        } catch (const Error&) {
+            continue;
+        }
+        const auto when = fs::last_write_time(folder / L"paths.ini", ec);
+        if (!ec && (best.empty() || when > newest)) {
+            best = folder;
+            newest = when;
+        }
+    }
+    return best;
+}
+
 std::optional<Paths> remembered_paths(const fs::path& root) {
-    return read_paths(root);
+    if (auto own = read_paths(root))
+        return own;
+    const fs::path other = existing_install(root);
+    return other.empty() ? std::nullopt : read_paths(other);
 }
 
 fs::path default_save() {

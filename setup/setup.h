@@ -72,8 +72,13 @@ std::vector<std::wstring> missing_update_files(const std::filesystem::path& upda
 std::filesystem::path update_beside(const std::filesystem::path& game);
 // What `root`/paths.ini names, if it names both folders.
 std::optional<Paths> read_paths(const std::filesystem::path& root);
-// read_paths(root), else the per-user copy: the folders to start from in a release just unpacked.
+// read_paths(root), else those of another set-up release nearby (existing_install): the folders to
+// start from in a release just unpacked.
 std::optional<Paths> remembered_paths(const std::filesystem::path& root);
+// Another release folder near `root` with a paths.ini naming a game and a save folder, and the game
+// exe: the folder above root, the other folders in it, and theirs one level down (a second release,
+// such as a translated one, unpacked next to the first). The most recently set up one; empty for none.
+std::filesystem::path existing_install(const std::filesystem::path& root);
 // save/ in the release folder: a release is never zipped with one, so unpacking a newer release over
 // the folder keeps the saves.
 std::filesystem::path default_save();

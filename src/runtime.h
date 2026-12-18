@@ -161,6 +161,14 @@ uintptr_t runtime_json_resolve(const char *name);
 uintptr_t runtime_fiber_resolve(const char *name);
 const char *runtime_file_user_dir(void);
 int runtime_file_host_path(const char *guest, char *out, size_t size);
+/* Mods (runtime_mods.c): folders of loose archive entries (--mod), shown to the game as views of
+ * the archives they change; prepare after the game folder, its update and the mounts are set. */
+typedef struct ModView ModView;
+void runtime_mods_add(const char *dir);
+void runtime_mods_prepare(void);
+const ModView *runtime_mods_view(const char *guest);
+uint64_t runtime_mods_size(const ModView *view);
+int64_t runtime_mods_pread(const ModView *view, int host, void *buffer, uint64_t size, int64_t offset);
 void runtime_savedata_configure(const char *title);
 uintptr_t runtime_savedata_resolve(const char *name);
 void runtime_savedata_report(void);

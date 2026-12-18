@@ -118,12 +118,20 @@ execute_process(COMMAND ${PKG_CONFIG_EXECUTABLE} --define-prefix --static --libs
 execute_process(COMMAND ${PKG_CONFIG_EXECUTABLE} --define-prefix --cflags-only-I ${DECEPTION_FFMPEG_MODULES}
     OUTPUT_VARIABLE DECEPTION_FFMPEG_CFLAGS OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 unset(ENV{PKG_CONFIG_PATH})
-separate_arguments(DECEPTION_FFMPEG_LIBS NATIVE_COMMAND "${DECEPTION_FFMPEG_LIBS}")
-separate_arguments(DECEPTION_FFMPEG_CFLAGS NATIVE_COMMAND "${DECEPTION_FFMPEG_CFLAGS}")
+# deception: pkgconf escapes spaces in paths as "\ " (forward slashes otherwise, MSYS2 included):
+# shell rules on every platform, so a checkout path with spaces works.
+separate_arguments(DECEPTION_FFMPEG_LIBS UNIX_COMMAND "${DECEPTION_FFMPEG_LIBS}")
+separate_arguments(DECEPTION_FFMPEG_CFLAGS UNIX_COMMAND "${DECEPTION_FFMPEG_CFLAGS}")
 # Strip only the leading -I of each flag: the path itself may contain "-I" (a "Deception-IV" checkout).
 list(TRANSFORM DECEPTION_FFMPEG_CFLAGS REPLACE "^-I" "")
 add_library(deception_ffmpeg INTERFACE)
 target_include_directories(deception_ffmpeg SYSTEM INTERFACE ${DECEPTION_FFMPEG_CFLAGS})
+# deception: -L paths as link directories, which CMake quotes (raw "-L..." items go out unquoted).
+set(DECEPTION_FFMPEG_LIBDIRS ${DECEPTION_FFMPEG_LIBS})
+list(FILTER DECEPTION_FFMPEG_LIBDIRS INCLUDE REGEX "^-L")
+list(TRANSFORM DECEPTION_FFMPEG_LIBDIRS REPLACE "^-L" "")
+list(FILTER DECEPTION_FFMPEG_LIBS EXCLUDE REGEX "^-L")
+target_link_directories(deception_ffmpeg INTERFACE ${DECEPTION_FFMPEG_LIBDIRS})
 target_link_libraries(deception_ffmpeg INTERFACE ${DECEPTION_FFMPEG_LIBS})
 add_library(Deception::FFmpeg ALIAS deception_ffmpeg)
 file(GLOB SHIM_SOURCES CONFIGURE_DEPENDS shim/*.cpp shim/*/*.cpp)
@@ -188,7 +196,7 @@ add_executable(deception ../src/loader.c ${DECEPTION_RUNTIME} ${DECEPTION_COMPAT
 set_target_properties(deception PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
 target_compile_options(deception PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra -Werror>)
 target_include_directories(deception PRIVATE .. ../src)
-target_link_libraries(deception PRIVATE deception_gpu atrac9 -pthread)
+target_link_libraries(deception PRIVATE deception_gpu atrac9 z -pthread)
 if (WIN32)
     enable_language(RC)
     target_sources(deception PRIVATE ../res/deception.rc)

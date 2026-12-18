@@ -56,7 +56,7 @@ _Static_assert(sizeof(GuestStat)==120,"FreeBSD stat layout");
 typedef struct { char *names; size_t count, *offsets; unsigned char *types; } Listing;
 /* Character devices served without a host file (shadPS4 file_system.cpp device table). */
 enum { DEV_NONE, DEV_RANDOM, DEV_ZERO, DEV_NULL };
-typedef struct { int used, host, device; Listing *dir; size_t position; char path[512]; } File;
+typedef struct { int used, host, device; Listing *dir; size_t position; const ModView *view; char path[512]; } File;
 #define MOUNT_GUEST 128 /* guest mount points, or whole file paths for --mount */
 typedef struct { char guest[MOUNT_GUEST]; char host[512]; } Mount;
 static File files[MAX_FILES];
@@ -364,11 +364,11 @@ static int64_t do_open(const char *guest,int flags,int mode) {
     int fd=-1;
     for (int i=3;i<MAX_FILES;++i) if (!files[i].used) { fd=i; break; }
     if (fd<0) { pthread_mutex_unlock(&lock); if (host>=0) close(host); free_listing(dir); return -EMFILE; }
-    files[fd]=(File){.used=1,.host=host,.dir=dir};
+    files[fd]=(File){.used=1,.host=host,.dir=dir,.view=host>=0 ? runtime_mods_view(guest) : NULL};
     snprintf(files[fd].path,sizeof(files[fd].path),"%s",guest);
     ++opens;
     pthread_mutex_unlock(&lock);
-    if (file_trace_level()==2 && game_path(guest)) printf("File trace: open(%s) -> fd %d (%s), %lld bytes\n",guest,fd,path,(long long)s.st_size);
+    if (file_trace_level()==2 && game_path(guest)) printf("File trace: open(%s) -> fd %d (%s%s), %lld bytes\n",guest,fd,path,files[fd].view ? " with mods" : "",(long long)(files[fd].view ? (int64_t)runtime_mods_size(files[fd].view) : (int64_t)s.st_size));
     if (file_trace() && !game_path(guest)) {
         char frames[2048];
         runtime_guest_backtrace(frames,sizeof(frames),32);
@@ -413,6 +413,7 @@ static void touch_for_write(void *buffer,uint64_t size) {
     }
 }
 static int device_of(int fd) { File *f=get(fd); return f ? f->device : DEV_NONE; }
+static const ModView *view_of(int fd) { File *f=get(fd); return f ? f->view : NULL; }
 /* The GPU tracker can protect a page again between touch_for_write and the kernel's copy (a page
  * shared with a buffer the GPU thread uploads meanwhile): the copy then fails or stops short, and
  * the game drops the asset for the session. A read that ends before the end of the file is
@@ -447,8 +448,14 @@ static int64_t do_read(int fd,void *buffer,uint64_t size) {
     touch_for_write(buffer,size);
     const int64_t start=host_lseek(h,0,SEEK_CUR);
     const uint64_t wait_start=runtime_wait_begin();
-    ssize_t n=host_read(h,buffer,size);
-    if (start>=0 && n<(ssize_t)size) {
+    const ModView *view=view_of(fd);
+    ssize_t n;
+    if (view) {
+        /* A mod view: read it at the position, which may lie past the host file's end. */
+        int64_t r=runtime_mods_pread(view,h,buffer,size,start);
+        if (r<0) { errno=(int)-r; n=-1; } else { n=(ssize_t)r; host_lseek(h,start+n,SEEK_SET); }
+    } else n=host_read(h,buffer,size);
+    if (!view && start>=0 && n<(ssize_t)size) {
         n=finish_short_read(fd,h,buffer,size,start,n);
         if (n>0) host_lseek(h,start+n,SEEK_SET);
     }
@@ -465,8 +472,13 @@ static int64_t do_pread(int fd,void *buffer,uint64_t size,int64_t offset) {
     if (h<0) return -EBADF;
     touch_for_write(buffer,size);
     const uint64_t wait_start=runtime_wait_begin();
-    ssize_t n=pread(h,buffer,size,offset);
-    if (n<(ssize_t)size) n=finish_short_read(fd,h,buffer,size,offset,n);
+    const ModView *view=view_of(fd);
+    ssize_t n;
+    if (view) { int64_t r=runtime_mods_pread(view,h,buffer,size,offset); if (r<0) { errno=(int)-r; n=-1; } else n=(ssize_t)r; }
+    else {
+        n=pread(h,buffer,size,offset);
+        if (n<(ssize_t)size) n=finish_short_read(fd,h,buffer,size,offset,n);
+    }
     runtime_wait_end("file pread",wait_start,"bytes",(long long)size);
     if (n>0) { const File *f=get(fd); if (f && !strncmp(f->path,"/app0/FILE_PS4/",15)) runtime_intro_archive_read(f->path,(uint64_t)offset,(uint64_t)n); }
     if (file_trace_level()==2) printf("File trace: %.3f pread(fd %d %s, %llu @%lld) -> %lld\n",trace_seconds(),fd,traced_path(fd),(unsigned long long)size,(long long)offset,(long long)n);
@@ -502,6 +514,7 @@ static int64_t do_lseek(int fd,int64_t offset,int whence) {
         if (whence==0 && offset>=0) { f->position=(size_t)offset; return offset; }
         return -EINVAL;
     }
+    if (f->view && whence==2) { offset+=(int64_t)runtime_mods_size(f->view); whence=0; }
     int64_t r=host_lseek(f->host,offset,whence);
     return r<0 ? -errno : r;
 }
@@ -527,6 +540,7 @@ static int64_t do_fstat(int fd,GuestStat *out) {
     if (!out) return -EFAULT;
     if (host_fstat(h,&s)) return -errno;
     convert_stat(&s,out);
+    if (view_of(fd)) { out->size=(int64_t)runtime_mods_size(view_of(fd)); out->blocks=(out->size+511)/512; }
 #ifdef _WIN32
     file_identity((HANDLE)_get_osfhandle(h),out);
 #endif
@@ -545,6 +559,8 @@ static int64_t do_stat(const char *guest,GuestStat *out) {
     if (host_stat(path,&s)) { e=errno; if (file_trace() && !game_path(guest)) printf("File trace: stat(%s) -> errno %d\n",guest,e); return -e; }
     if (file_trace() && !game_path(guest)) printf("File trace: stat(%s) -> %lld bytes\n",guest,(long long)s.st_size);
     convert_stat(&s,out);
+    const ModView *view=runtime_mods_view(guest);
+    if (view) { out->size=(int64_t)runtime_mods_size(view); out->blocks=(out->size+511)/512; }
 #ifdef _WIN32
     path_identity(path,out);
 #endif
