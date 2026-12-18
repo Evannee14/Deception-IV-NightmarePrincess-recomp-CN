@@ -57,6 +57,9 @@ void Set(Values& v, const std::string& key, const std::string& value) {
     } else if (key == "aspect_ratio") {
         // An older settings.ini's key: the game is 16:9 only, so the window is too; the line is
         // dropped on the next save.
+    } else if (key == "ui_language") {
+        // deception: read by the launcher and the setup (src/ui_text.h), which pass it on as
+        // DECEPTION_UI_LANGUAGE.
     } else if (key == "skip_intro") {
         v.skip_intro = Truthy(value);
     } else if (key == "sharpening") {

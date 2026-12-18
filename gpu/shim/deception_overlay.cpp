@@ -25,6 +25,7 @@
 #include "imgui_internal.h" // RegisterUserTexture (save pictures)
 #include "imgui_impl_vulkan.h"
 #include "../deception_gpu.h"
+#include "../../src/ui_text.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 
@@ -159,8 +160,8 @@ void TextEntryBox() {
     ImGui::Text("%s_", text_entry_text.c_str());
     ImGui::SetWindowFontScale(1.0f);
     ImGui::Separator();
-    ImGui::TextDisabled("Keyboard: type, Backspace to erase, Enter = OK, Esc = cancel");
-    ImGui::TextDisabled("Controller: Cross (A) = OK, Circle (B) = cancel");
+    ImGui::TextDisabled("%s", ui_text("Keyboard: type, Backspace to erase, Enter = OK, Esc = cancel"));
+    ImGui::TextDisabled("%s", ui_text("Controller: Cross (A) = OK, Circle (B) = cancel"));
     ImGui::End();
 }
 
@@ -284,7 +285,7 @@ void ChoiceBox() {
     ImGui::PopStyleVar();
     ImGui::EndChild();
     ImGui::Spacing();
-    ImGui::TextDisabled("Up/Down or D-pad: choose   Enter or Cross (A): OK   Esc or Circle (B): cancel");
+    ImGui::TextDisabled("%s", ui_text("Up/Down or D-pad: choose   Enter or Cross (A): OK   Esc or Circle (B): cancel"));
     ImGui::End();
 }
 
@@ -386,36 +387,39 @@ DisplayRowText DisplayRowAt(int row) {
     switch (row) {
     case RowMode: {
         static const char* const names[] = {"Windowed", "Borderless windowed", "Fullscreen"};
-        std::string help = "Windowed, a borderless window covering the screen, or exclusive fullscreen.";
+        std::string help = ui_text("Windowed, a borderless window covering the screen, or exclusive fullscreen.");
         if (s.display_mode != DeceptionGraphics::Windowed) {
             const auto [fw, fh] = ShownFullscreen();
-            help += " Fullscreen picks its size from the screen, now " + std::to_string(fw) + " x " +
-                    std::to_string(fh) + ", with black bars when the screen is not 16:9.";
+            char size[256];
+            std::snprintf(size, sizeof size,
+                          ui_text(" Fullscreen picks its size from the screen, now %d x %d, with black bars when the screen is not 16:9."),
+                          fw, fh);
+            help += size;
         }
-        return {"Window mode", names[std::clamp(s.display_mode.load(), 0, 2)], help};
+        return {ui_text("Window mode"), ui_text(names[std::clamp(s.display_mode.load(), 0, 2)]), help};
     }
     case RowResolution: {
         const auto [w, h] = ShownResolution();
         const bool windowed = s.display_mode == DeceptionGraphics::Windowed;
-        return {"Windowed resolution", std::to_string(w) + " x " + std::to_string(h),
-                "The window's size, among the 16:9 sizes that fit the screen.", windowed, windowed};
+        return {ui_text("Windowed resolution"), std::to_string(w) + " x " + std::to_string(h),
+                ui_text("The window's size, among the 16:9 sizes that fit the screen."), windowed, windowed};
     }
     case RowMonitor: {
-        std::string name = "Primary display";
+        std::string name = ui_text("Primary display");
         for (size_t i = 0; i < s.monitors.size() && i < s.monitor_names.size(); ++i) {
             if (s.monitors[i] == s.monitor) name = std::to_string(s.monitors[i] + 1) + ": " + s.monitor_names[i];
         }
-        return {"Monitor", name, "The display the game window is on."};
+        return {ui_text("Monitor"), name, ui_text("The display the game window is on.")};
     }
     case RowVsync:
-        return {"VSync", s.vsync ? "On" : s.tearing ? "Off, tearing allowed" : "Off",
-                "On waits for the monitor: no tearing, slightly more input delay. Off shows the newest frame "
+        return {ui_text("VSync"), ui_text(s.vsync ? "On" : s.tearing ? "Off, tearing allowed" : "Off"),
+                ui_text("On waits for the monitor: no tearing, slightly more input delay. Off shows the newest frame "
                 "at each refresh, still without tearing. Off, tearing allowed shows each frame at once: the "
-                "least delay."};
+                "least delay.")};
     case RowSharpen:
-        return {"Sharpening", s.sharpening ? "On" : "Off",
-                "AMD FSR 1 RCAS sharpening of the picture at the window's size: crisper edges and detail, "
-                "without halos. Costs well under a millisecond a frame. Applies at once; F9 switches it over the game."};
+        return {ui_text("Sharpening"), ui_text(s.sharpening ? "On" : "Off"),
+                ui_text("AMD FSR 1 RCAS sharpening of the picture at the window's size: crisper edges and detail, "
+                "without halos. Costs well under a millisecond a frame. Applies at once; F9 switches it over the game.")};
     default: return {"", "", ""};
     }
 }
@@ -606,7 +610,7 @@ void DisplaySettingsBox() {
     const float top = o.y + std::max(40.0f * px, (size.y - 190.0f * px - panel_h) * 0.5f);
     GoldPanel(dl, ImVec2(x0, top), ImVec2(x1, top + panel_h), px);
 
-    const char* title = "DISPLAY SETTINGS";
+    const char* title = ui_text("DISPLAY SETTINGS");
     const float title_w = TextWidth(title_font, title_size, title);
     PageText(dl, title_font, title_size, ImVec2(o.x + (size.x - title_w) * 0.5f, top + pad - 14.0f * px), title,
              PageInk::Title);
@@ -636,8 +640,9 @@ void DisplaySettingsBox() {
         y += row_h + gap;
     }
 
-    const Hint hints[3] = {{Button::UpDown, "Choose"}, {Button::LeftRight, "Change"}, {Button::Circle, "Back"}};
-    PageFooter(dl, o, size, px, help, hints, 3, "Keyboard: arrow keys, Enter, Esc or F10");
+    const Hint hints[3] = {{Button::UpDown, ui_text("Choose")}, {Button::LeftRight, ui_text("Change")},
+                           {Button::Circle, ui_text("Back")}};
+    PageFooter(dl, o, size, px, help, hints, 3, ui_text("Keyboard: arrow keys, Enter, Esc or F10"));
     ImGui::End();
     ImGui::PopStyleVar();
 }
@@ -664,12 +669,12 @@ void ExitPromptBox() {
     const float top = o.y + (size.y - panel_h) * 0.45f;
     GoldPanel(dl, ImVec2(x0, top), ImVec2(x1, top + panel_h), px);
 
-    const char* question = "Exit Deception?";
+    const char* question = ui_text("Exit Deception?");
     PageText(dl, text_font, question_size,
              ImVec2(o.x + (size.x - TextWidth(text_font, question_size, question)) * 0.5f, top + pad), question);
 
     // YES above NO, as the game asks; exit_focus 1 is Yes.
-    const char* const answers[2] = {"YES", "NO"};
+    const char* const answers[2] = {ui_text("YES"), ui_text("NO")};
     float y = top + pad + question_size + 60.0f * px;
     for (int i = 0; i < 2; ++i) {
         const int answer = 1 - i;
@@ -682,8 +687,9 @@ void ExitPromptBox() {
         y += row_h;
     }
 
-    const Hint hints[3] = {{Button::UpDown, "Choose"}, {Button::Cross, "Confirm"}, {Button::Circle, "Cancel"}};
-    PageFooter(dl, o, size, px, std::string(), hints, 3, "Keyboard: arrow keys, Enter, Esc");
+    const Hint hints[3] = {{Button::UpDown, ui_text("Choose")}, {Button::Cross, ui_text("Confirm")},
+                           {Button::Circle, ui_text("Cancel")}};
+    PageFooter(dl, o, size, px, std::string(), hints, 3, ui_text("Keyboard: arrow keys, Enter, Esc"));
     ImGui::End();
     ImGui::PopStyleVar();
 }
@@ -780,7 +786,7 @@ void LoadingScreen() {
                      ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
     const u32 done = loading_done, total = loading_total;
     ImGui::SetWindowFontScale(1.6f);
-    ImGui::TextUnformatted(total ? "Loading shader cache..." : "Preparing graphics...");
+    ImGui::TextUnformatted(ui_text(total ? "Loading shader cache..." : "Preparing graphics..."));
     ImGui::SetWindowFontScale(1.0f);
     if (total) {
         char count[64];
@@ -801,7 +807,7 @@ void BackgroundLoading() {
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
                      ImGuiWindowFlags_NoFocusOnAppearing);
-    ImGui::TextDisabled("Loading shader cache %u%%", u32(u64(done) * 100 / total));
+    ImGui::TextDisabled(ui_text("Loading shader cache %u%%"), u32(u64(done) * 100 / total));
     ImGui::End();
 }
 
@@ -850,10 +856,10 @@ void ShaderPrefetch(float& bottom) {
     const u32 done = prefetch_done, total = std::max(prefetch_total.load(), 1u);
     CornerNote("##shader_prefetch", bottom, 0.35f, [&] {
         if (done >= total) {
-            ImGui::TextDisabled("Shader cache ready (%u)", total);
+            ImGui::TextDisabled(ui_text("Shader cache ready (%u)"), total);
             return;
         }
-        ImGui::TextDisabled("Reading shader cache %u%% (%u/%u)", u32(u64(done) * 100 / total), done, total);
+        ImGui::TextDisabled(ui_text("Reading shader cache %u%% (%u/%u)"), u32(u64(done) * 100 / total), done, total);
         ImGui::ProgressBar(float(done) / float(total), ImVec2(ImGui::GetContentRegionAvail().x, 4.0f * base_scale),
                            "");
     });
@@ -867,14 +873,68 @@ void ShaderCompiles(float& bottom) {
     const u32 pending = compile_pending, count = compile_count, waits = compile_waits;
     CornerNote("##shader_compiles", bottom, 0.35f, [&] {
         if (pending) {
-            ImGui::TextDisabled("Compiling shaders (%u left)", pending);
+            ImGui::TextDisabled(ui_text("Compiling shaders (%u left)"), pending);
         } else {
-            ImGui::TextDisabled("Compiled %u new shader%s", count, count == 1 ? "" : "s");
+            ImGui::TextDisabled(ui_text("Compiled %u new shader%s"), count, count == 1 ? "" : "s");
         }
         if (waits) {
-            ImGui::TextDisabled("Waited for %u build%s", waits, waits == 1 ? "" : "s");
+            ImGui::TextDisabled(ui_text("Waited for %u build%s"), waits, waits == 1 ? "" : "s");
         }
     });
+}
+
+
+// deception: the system's CJK font for a Chinese UI (src/ui_text.h) and for the save names of the
+// game's Japanese text slot, which the Chinese translation fills (DECEPTION_LANGUAGE=0): Microsoft
+// YaHei on Windows, Noto Sans CJK SC or WenQuanYi on Linux. Read once and merged into each overlay
+// font, whose own glyphs come first; ImGui 1.92 rasterizes only the glyphs drawn. None: the
+// overlay shows those characters as boxes, as before.
+struct CjkFont {
+    std::vector<unsigned char> data;
+    int face = 0;
+};
+const CjkFont& SystemCjkFont() {
+    static const CjkFont font = [] {
+        CjkFont f;
+        const char* language = std::getenv("DECEPTION_LANGUAGE");
+        if (!ui_chinese() && !(language && std::string_view(language) == "0")) return f;
+#ifdef _WIN32
+        std::string fonts = "C:\\Windows\\Fonts";
+        if (const char* windir = std::getenv("WINDIR"); windir && windir[0]) fonts = std::string(windir) + "\\Fonts";
+        const std::pair<std::string, int> candidates[] = {
+            {fonts + "\\msyh.ttc", 0}, {fonts + "\\Deng.ttf", 0}, {fonts + "\\simhei.ttf", 0}, {fonts + "\\simsun.ttc", 0}};
+#else
+        const std::pair<std::string, int> candidates[] = {
+            {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2},
+            {"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 2},
+            {"/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 2},
+            {"/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf", 0},
+            {"/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0},
+            {"/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc", 0}};
+#endif
+        for (const auto& [path, face] : candidates) {
+            FILE* file = std::fopen(path.c_str(), "rb");
+            if (!file) continue;
+            char buffer[1 << 16];
+            for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, file)) > 0;) f.data.insert(f.data.end(), buffer, buffer + n);
+            std::fclose(file);
+            f.face = face;
+            std::printf("Overlay: CJK font %s\n", path.c_str());
+            return f;
+        }
+        std::printf("Overlay: no CJK font found; Chinese text shows as boxes\n");
+        return f;
+    }();
+    return font;
+}
+void MergeCjkFont(ImGuiIO& io) {
+    const CjkFont& cjk = SystemCjkFont();
+    if (cjk.data.empty()) return;
+    ImFontConfig merge;
+    merge.MergeMode = true;
+    merge.FontDataOwnedByAtlas = false;
+    merge.FontNo = cjk.face;
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(cjk.data.data()), int(cjk.data.size()), 18.0f, &merge);
 }
 
 void ConfigureContext() {
@@ -902,12 +962,15 @@ void ConfigureContext() {
     font_config.FontDataOwnedByAtlas = false;
     io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(deception_font_ttf),
                                    int(deception_font_ttf_end - deception_font_ttf), 18.0f, &font_config);
+    MergeCjkFont(io);
     title_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(deception_title_font_ttf),
                                                 int(deception_title_font_ttf_end - deception_title_font_ttf), 18.0f,
                                                 &font_config);
+    MergeCjkFont(io);
     text_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(deception_text_font_ttf),
                                                int(deception_text_font_ttf_end - deception_text_font_ttf), 18.0f,
                                                &font_config);
+    MergeCjkFont(io);
 }
 
 // imgui_mutex held. The backend frees a texture some frames after its last use.
@@ -1143,7 +1206,7 @@ bool HandleEvent(const SDL_Event& event) {
         !pad_record) {
         auto& s = DeceptionSettings::Get();
         s.sharpening = !s.sharpening;
-        ShowNotice(s.sharpening ? "Sharpening: On" : "Sharpening: Off", 1500);
+        ShowNotice(ui_text(s.sharpening ? "Sharpening: On" : "Sharpening: Off"), 1500);
         DeceptionSettings::SaveDisplay();
         return true;
     }
@@ -1342,6 +1405,6 @@ extern "C" void deception_gpu_toast_trophy(int id, const char* title, const char
     (void)png;
     (void)png_size;
     if (title && title[0]) {
-        DeceptionOverlay::ShowNotice(std::string("Trophy: ") + title, 5000);
+        DeceptionOverlay::ShowNotice(std::string(ui_text("Trophy: ")) + title, 5000);
     }
 }

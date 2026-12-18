@@ -137,7 +137,8 @@ add_library(Deception::FFmpeg ALIAS deception_ffmpeg)
 file(GLOB SHIM_SOURCES CONFIGURE_DEPENDS shim/*.cpp shim/*/*.cpp)
 # Static and linked into deception, whose runtime_* symbols it calls (a Windows DLL cannot
 # leave them unresolved; Linux uses the same single executable).
-add_library(deception_gpu STATIC ${VIDEO_CORE} ${RECOMPILER} ${COMMON} ${SHIM_SOURCES}
+# deception: ../src/ui_text.c, the UI text in English or Chinese, for the overlay, the runtime and the launcher.
+add_library(deception_gpu STATIC ${VIDEO_CORE} ${RECOMPILER} ${COMMON} ${SHIM_SOURCES} ../src/ui_text.c
     shadps4/core/libraries/gnmdriver/gnmdriver.cpp
     shadps4/core/libraries/videoout/driver.cpp shadps4/core/libraries/videoout/video_out.cpp
     shadps4/core/libraries/kernel/equeue.cpp ${AVPLAYER} ${HLE_LIBRARIES}
@@ -191,6 +192,7 @@ target_compile_options(atrac9 PRIVATE -w)
 set_target_properties(atrac9 PROPERTIES C_STANDARD 99 INTERPROCEDURAL_OPTIMIZATION OFF)
 # isa_emulate runs inside guest code: no XMM/YMM.
 set_source_files_properties(../src/isa_emulate.c PROPERTIES COMPILE_OPTIONS "-mgeneral-regs-only")
+set_source_files_properties(../src/ui_text.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 add_executable(deception ../src/loader.c ${DECEPTION_RUNTIME} ${DECEPTION_COMPAT} ../src/cpu_check.c
     ../src/vulkan_smoke.c ../src/isa_rewrite.c ../src/isa_emulate.c ../src/launcher.c)
 set_target_properties(deception PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
@@ -211,7 +213,7 @@ if (WIN32)
         ${CMAKE_CURRENT_SOURCE_DIR}/../res/libs.manifest $<TARGET_FILE_DIR:deception>/libs/libs.manifest)
     # deception-setup.exe (setup/): sets up a release folder (tools/package.py) from a player's dump.
     # Linked statically, so it starts without the MSYS2 DLLs.
-    add_executable(deception-setup WIN32 ../setup/main.cpp ../setup/setup.cpp ../setup/setup.rc)
+    add_executable(deception-setup WIN32 ../setup/main.cpp ../setup/setup.cpp ../src/ui_text.c ../setup/setup.rc)
     target_compile_definitions(deception-setup PRIVATE UNICODE _UNICODE)
     target_link_options(deception-setup PRIVATE -municode -static)
     target_link_libraries(deception-setup PRIVATE comctl32 ole32 shell32 uuid gdi32 msimg32 dwmapi gdiplus)
@@ -224,7 +226,7 @@ else()
     target_link_options(deception PRIVATE -no-pie)
     target_link_libraries(deception PRIVATE ${CMAKE_DL_LIBS} m)
     # deception-setup (setup/): the same install, asking in a terminal or with the desktop's dialogs (SDL).
-    add_executable(deception-setup ../setup/main_linux.cpp ../setup/setup.cpp)
+    add_executable(deception-setup ../setup/main_linux.cpp ../setup/setup.cpp ../src/ui_text.c)
     target_link_libraries(deception-setup PRIVATE PkgConfig::SDL3)
 endif()
 # deception: runtime and renderer unit tests (bash build.sh --test builds and runs every *-test).

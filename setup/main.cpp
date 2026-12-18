@@ -13,6 +13,7 @@
 //                           [--shortcut <folder>|desktop] [--progress]
 
 #include "setup.h"
+#include "../src/ui_text.h"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -27,6 +28,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+using setup::tr;
 
 namespace {
 
@@ -367,9 +369,9 @@ void paint(HDC dc) {
         }
         c.rule(pxf(40), pxf(kWidth - 40), pxf(kPanelBottom + 56));
     }
-    text(dc, L"DECEPTION SETUP", rect(0, 26, kWidth, 34), ui.title, color::Title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    text(dc, tr(L"DECEPTION SETUP"), rect(0, 26, kWidth, 34), ui.title, color::Title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save}) {
-        text(dc, f->label, rect(kFieldLeft, f->y + 6, 260, 24), ui.bold, color::Text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        text(dc, tr(f->label), rect(kFieldLeft, f->y + 6, 260, 24), ui.bold, color::Text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         text(dc, f->note, rect(kFieldLeft + 260, f->y + 6, kRowRight - 16 - kFieldLeft - 260, 24), ui.font,
              f->ok ? color::Good : color::Bad, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
@@ -447,33 +449,33 @@ void validate() {
                  save = text_of(ui.save.edit);
     ui.game.ok = false;
     if (game.empty()) {
-        ui.game.note = L"Required: your decrypted dump";
+        ui.game.note = tr(L"Required: your decrypted dump");
     } else if (!fs::is_directory(setup::game_folder(game), ec)) {
-        ui.game.note = L"Folder not found";
+        ui.game.note = tr(L"Folder not found");
     } else if (auto missing = setup::missing_game_files(game); !missing.empty()) {
-        ui.game.note = L"Not a Deception dump: no " + missing.front();
+        ui.game.note = tr(L"Not a Deception dump: no ") + missing.front();
     } else {
         ui.game.ok = true;
-        ui.game.note = L"Deception dump found";
+        ui.game.note = tr(L"Deception dump found");
     }
     ui.update.ok = false;
     if (update.empty()) {
         ui.update.ok = true;
-        ui.update.note = L"Optional: none chosen";
+        ui.update.note = tr(L"Optional: none chosen");
     } else if (!fs::is_directory(setup::game_folder(update), ec)) {
-        ui.update.note = L"Folder not found";
+        ui.update.note = tr(L"Folder not found");
     } else if (auto missing = setup::missing_update_files(setup::game_folder(update)); !missing.empty()) {
-        ui.update.note = L"Not an update: no " + missing.front();
+        ui.update.note = tr(L"Not an update: no ") + missing.front();
     } else {
         ui.update.ok = true;
-        ui.update.note = L"Update found";
+        ui.update.note = tr(L"Update found");
     }
     ui.dlc.ok = dlc.empty() || fs::is_directory(fs::path(dlc), ec);
-    ui.dlc.note = dlc.empty() ? L"Optional: none chosen" : ui.dlc.ok ? L"Folder found" : L"Folder not found";
+    ui.dlc.note = dlc.empty() ? tr(L"Optional: none chosen") : ui.dlc.ok ? tr(L"Folder found") : tr(L"Folder not found");
     ui.save.ok = !save.empty();
-    ui.save.note = !ui.save.ok                         ? L"Required"
-                   : fs::is_directory(fs::path(save), ec) ? L"Folder found"
-                                                        : L"Created when you install";
+    ui.save.note = !ui.save.ok                         ? tr(L"Required")
+                   : fs::is_directory(fs::path(save), ec) ? tr(L"Folder found")
+                                                        : tr(L"Created when you install");
     EnableWindow(ui.install, !ui.busy && ui.game.ok && ui.update.ok && ui.dlc.ok && ui.save.ok);
     InvalidateRect(ui.wnd, nullptr, FALSE);
     InvalidateRect(ui.install, nullptr, FALSE);
@@ -494,7 +496,7 @@ void play() {
     auto started = reinterpret_cast<INT_PTR>(
         ShellExecuteW(ui.wnd, L"open", exe.c_str(), nullptr, ui.root.c_str(), SW_SHOWNORMAL));
     if (started <= 32) {
-        MessageBoxW(ui.wnd, (L"Cannot start " + exe.wstring()).c_str(), kTitle, MB_OK | MB_ICONERROR);
+        MessageBoxW(ui.wnd, (tr(L"Cannot start ") + exe.wstring()).c_str(), tr(kTitle).c_str(), MB_OK | MB_ICONERROR);
         return;
     }
     DestroyWindow(ui.wnd);
@@ -546,18 +548,18 @@ void start_install() {
     opt.skip_intro = ui.skip;
     try {
         if (auto old = saves_to_move(opt.root, opt.save)) {
-            std::wstring ask = L"Copy your saves to the new save folder?\n\nFrom: " + old->wstring() + L"\nTo: " + save;
-            int answer = MessageBoxW(ui.wnd, ask.c_str(), kTitle, MB_YESNOCANCEL | MB_ICONQUESTION);
+            std::wstring ask = tr(L"Copy your saves to the new save folder?\n\nFrom: ") + old->wstring() + tr(L"\nTo: ") + save;
+            int answer = MessageBoxW(ui.wnd, ask.c_str(), tr(kTitle).c_str(), MB_YESNOCANCEL | MB_ICONQUESTION);
             if (answer == IDCANCEL)
                 return;
             if (answer == IDYES)
                 opt.copy_saves_from = old;
         }
     } catch (const setup::Error& e) {
-        MessageBoxW(ui.wnd, e.message.c_str(), kTitle, MB_OK | MB_ICONERROR);
+        MessageBoxW(ui.wnd, e.message.c_str(), tr(kTitle).c_str(), MB_OK | MB_ICONERROR);
         return;
     }
-    set_status(L"Installing...");
+    set_status(tr(L"Installing..."));
     set_busy(true);
     std::thread([opt, wnd = ui.wnd] {
         auto log = [wnd](const std::wstring& line) {
@@ -575,18 +577,18 @@ void start_install() {
 void finish_install(bool ok, const std::wstring& value) {
     set_busy(false);
     if (!ok) {
-        set_status(L"Install failed. Check the folders and press Install again.", true);
-        MessageBoxW(ui.wnd, value.c_str(), kTitle, MB_OK | MB_ICONERROR);
+        set_status(tr(L"Install failed. Check the folders and press Install again."), true);
+        MessageBoxW(ui.wnd, value.c_str(), tr(kTitle).c_str(), MB_OK | MB_ICONERROR);
         return;
     }
-    set_status(L"Done. Press Play Game to start.");
-    if (MessageBoxW(ui.wnd, L"Done!\n\nAdd a shortcut to the game on your desktop?", kTitle,
+    set_status(tr(L"Done. Press Play Game to start."));
+    if (MessageBoxW(ui.wnd, tr(L"Done!\n\nAdd a shortcut to the game on your desktop?").c_str(), tr(kTitle).c_str(),
                     MB_YESNO | MB_ICONQUESTION) == IDYES) {
         try {
             setup::create_shortcut(value, setup::desktop_folder() / setup::kShortcutName);
-            set_status(L"Done, with a desktop shortcut. Press Play Game to start.");
+            set_status(tr(L"Done, with a desktop shortcut. Press Play Game to start."));
         } catch (const setup::Error& e) {
-            MessageBoxW(ui.wnd, e.message.c_str(), kTitle, MB_OK | MB_ICONERROR);
+            MessageBoxW(ui.wnd, e.message.c_str(), tr(kTitle).c_str(), MB_OK | MB_ICONERROR);
         }
     }
     SetFocus(ui.play); // Enter now starts the game
@@ -609,7 +611,7 @@ void add_folder(Folder& f, int edit_id, int browse_id) {
     RECT r = {box.left + px(7), box.top + (box.bottom - box.top - h) / 2, box.right - px(7), 0};
     r.bottom = r.top + h;
     f.edit = add(WC_EDITW, L"", WS_TABSTOP | ES_AUTOHSCROLL, r, edit_id);
-    f.browse = add(WC_BUTTONW, L"Browse...", WS_TABSTOP | BS_OWNERDRAW, rect(kBrowseLeft, f.y + 31, kBrowseWidth, 30),
+    f.browse = add(WC_BUTTONW, tr(L"Browse...").c_str(), WS_TABSTOP | BS_OWNERDRAW, rect(kBrowseLeft, f.y + 31, kBrowseWidth, 30),
                    browse_id);
 }
 
@@ -619,15 +621,15 @@ void create_controls() {
     add_folder(ui.update, kUpdateEdit, kUpdateBrowse);
     add_folder(ui.dlc, kDlcEdit, kDlcBrowse);
     add_folder(ui.save, kSaveEdit, kSaveBrowse);
-    ui.skip_intro = add(WC_BUTTONW, L"Skip the intro to the title menu (skip_intro=0 in settings.ini brings it back)",
+    ui.skip_intro = add(WC_BUTTONW, tr(L"Skip the intro to the title menu (skip_intro=0 in settings.ini brings it back)").c_str(),
                         WS_TABSTOP | BS_OWNERDRAW, rect(kRowLeft + 4, 398, kRowRight - kRowLeft - 8, 30), kSkipIntro);
     // Play Game, Install and Exit, centred under the rule.
     constexpr int kButtonWidth = 156, kButtonGap = 12, kButtonsLeft = (kWidth - 3 * kButtonWidth - 2 * kButtonGap) / 2;
-    ui.play = add(WC_BUTTONW, L"Play Game", WS_TABSTOP | BS_OWNERDRAW,
+    ui.play = add(WC_BUTTONW, tr(L"Play Game").c_str(), WS_TABSTOP | BS_OWNERDRAW,
                   rect(kButtonsLeft, kButtonsTop, kButtonWidth, 36), kPlay);
-    ui.install = add(WC_BUTTONW, L"Install", WS_TABSTOP | BS_OWNERDRAW,
+    ui.install = add(WC_BUTTONW, tr(L"Install").c_str(), WS_TABSTOP | BS_OWNERDRAW,
                      rect(kButtonsLeft + kButtonWidth + kButtonGap, kButtonsTop, kButtonWidth, 36), IDOK);
-    ui.exit = add(WC_BUTTONW, L"Exit", WS_TABSTOP | BS_OWNERDRAW,
+    ui.exit = add(WC_BUTTONW, tr(L"Exit").c_str(), WS_TABSTOP | BS_OWNERDRAW,
                   rect(kButtonsLeft + 2 * (kButtonWidth + kButtonGap), kButtonsTop, kButtonWidth, 36), IDCANCEL);
     ui.inputs = {ui.game.edit, ui.game.browse, ui.update.edit, ui.update.browse, ui.dlc.edit, ui.dlc.browse, ui.save.edit, ui.save.browse,
                  ui.skip_intro, ui.exit};
@@ -654,10 +656,10 @@ void create_controls() {
             other = setup::existing_install(ui.root);
     } catch (const setup::Error&) {
     }
-    set_status(setup::ready(ui.root) ? std::wstring(L"The game is set up. Press Play Game, or change the folders and press Install.")
-               : !other.empty()     ? L"Found your existing install in " + other.wstring() + L": its folders are filled in. Press Install."
-               : paths              ? std::wstring(L"This version isn't set up yet. Press Install.")
-                                    : L"Choose your game dump (and its update and a DLC folder if you have them), then press Install.");
+    set_status(setup::ready(ui.root) ? std::wstring(tr(L"The game is set up. Press Play Game, or change the folders and press Install."))
+               : !other.empty()     ? tr(L"Found your existing install in ") + other.wstring() + tr(L": its folders are filled in. Press Install.")
+               : paths              ? std::wstring(tr(L"This version isn't set up yet. Press Install."))
+                                    : tr(L"Choose your game dump (and its update and a DLC folder if you have them), then press Install."));
     set_busy(false);
 }
 
@@ -684,20 +686,20 @@ LRESULT CALLBACK wnd_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             InvalidateRect(ui.skip_intro, nullptr, FALSE);
             return 0;
         case kGameBrowse:
-            browse(ui.game.edit, L"Select the game folder (the one with eboot.bin)");
+            browse(ui.game.edit, tr(L"Select the game folder (the one with eboot.bin)").c_str());
             // shadPS4 keeps the update next to the game as <game>-patch: take it when none is named.
             if (text_of(ui.update.edit).empty())
                 if (fs::path update = setup::update_beside(text_of(ui.game.edit)); !update.empty())
                     SetWindowTextW(ui.update.edit, update.c_str());
             return 0;
         case kUpdateBrowse:
-            browse(ui.update.edit, L"Select the game's update folder (the patch, with its own eboot.bin)");
+            browse(ui.update.edit, tr(L"Select the game's update folder (the patch, with its own eboot.bin)").c_str());
             return 0;
         case kDlcBrowse:
-            browse(ui.dlc.edit, L"Select your DLC folder (e.g. shadPS4's addcont)");
+            browse(ui.dlc.edit, tr(L"Select your DLC folder (e.g. shadPS4's addcont)").c_str());
             return 0;
         case kSaveBrowse:
-            browse(ui.save.edit, L"Select the save folder");
+            browse(ui.save.edit, tr(L"Select the save folder").c_str());
             return 0;
         }
         break;
@@ -778,11 +780,14 @@ int run_window(HINSTANCE inst) {
     ncm.cbSize = sizeof(ncm);
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0, ui.dpi);
     // Cinzel Bold and Josefin Slab SemiBold, as the game's pages; the system's font if they are missing.
-    const bool title_font = load_font(kTitleFont), text_font = load_font(kTextFont);
-    const wchar_t* text_face = text_font ? L"Josefin Slab SemiBold" : nullptr;
+    // deception: in Chinese (src/ui_text.h) Microsoft YaHei UI, as those fonts have no CJK glyphs
+    // and GDI does not fall back from them.
+    const bool chinese = ui_chinese();
+    const bool title_font = !chinese && load_font(kTitleFont), text_font = !chinese && load_font(kTextFont);
+    const wchar_t* text_face = chinese ? L"Microsoft YaHei UI" : text_font ? L"Josefin Slab SemiBold" : nullptr;
     ui.font = make_font(ncm.lfMessageFont, text_face, 15, FW_NORMAL);
     ui.bold = make_font(ncm.lfMessageFont, text_face, 16, text_font ? FW_NORMAL : FW_SEMIBOLD);
-    ui.title = make_font(ncm.lfMessageFont, title_font ? L"Cinzel" : nullptr, 28, FW_BOLD);
+    ui.title = make_font(ncm.lfMessageFont, chinese ? L"Microsoft YaHei UI" : title_font ? L"Cinzel" : nullptr, 28, FW_BOLD);
     Gdiplus::GdiplusStartupInput gdiplus_input;
     ULONG_PTR gdiplus = 0;
     Gdiplus::GdiplusStartup(&gdiplus, &gdiplus_input, nullptr);
@@ -799,7 +804,7 @@ int run_window(HINSTANCE inst) {
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     RECT r = {0, 0, px(kWidth), px(kHeight)};
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, ui.dpi);
-    ui.wnd = CreateWindowExW(0, wc.lpszClassName, kTitle, style, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left,
+    ui.wnd = CreateWindowExW(0, wc.lpszClassName, tr(kTitle).c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left,
                              r.bottom - r.top, nullptr, nullptr, inst, nullptr);
     // A dark title bar in the window's background colour (Windows 11; older versions ignore it).
     BOOL dark = TRUE;
@@ -832,6 +837,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::vector<std::wstring> args(argv + 1, argv + argc);
     LocalFree(argv);
+    setup::pick_ui_language(setup::exe_folder());
     if (!args.empty())
         return run_cli(args);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);

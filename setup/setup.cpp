@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "setup.h"
+#include "../src/ui_text.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -13,6 +14,7 @@
 #include <cstdlib>
 #endif
 
+#include <algorithm>
 #include <cwctype>
 #include <fstream>
 #include <iterator>
@@ -198,7 +200,7 @@ std::vector<std::wstring> python_command(const fs::path& prepare) {
     if (fs::path python = search_path(L"python.exe");
         !python.empty() && lower(python.wstring()).find(L"\\windowsapps\\") == std::wstring::npos)
         return {python.wstring()};
-    fail(L"Setup needs Python 3.10 or newer to prepare the game. Install it from python.org, then run setup again.");
+    fail(tr(L"Setup needs Python 3.10 or newer to prepare the game. Install it from python.org, then run setup again."));
 }
 #else
 // Runs `args` in `cwd` and passes each line it prints to `log`. Returns the exit code (128 + the
@@ -382,6 +384,32 @@ fs::path home() {
 #endif
 
 } // namespace
+
+std::wstring tr(const wchar_t* english) {
+    return ui_chinese() ? widen(ui_text(narrow(english).c_str())) : std::wstring(english);
+}
+
+void pick_ui_language(const fs::path& root) {
+    const char* set = std::getenv("DECEPTION_UI_LANGUAGE");
+    if (set && set[0]) return;
+    std::optional<std::wstring> value = read_setting(root / L"settings.ini", L"ui_language");
+    std::error_code ec;
+    std::vector<fs::path> mods;
+    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_directory(ec)) mods.push_back(it->path());
+    std::sort(mods.begin(), mods.end());
+    for (const fs::path& mod : mods) {
+        if (value && !value->empty() && *value != L"auto") break;
+        std::optional<std::wstring> enabled = read_setting(mod / L"mod.ini", L"enabled");
+        if (!enabled || *enabled != L"0") value = read_setting(mod / L"mod.ini", L"ui_language");
+    }
+    if (!value || value->empty() || *value == L"auto") return;
+#ifdef _WIN32
+    _wputenv_s(L"DECEPTION_UI_LANGUAGE", value->c_str());
+#else
+    setenv("DECEPTION_UI_LANGUAGE", narrow(*value).c_str(), 0);
+#endif
+}
 
 #ifdef _WIN32
 std::wstring widen(std::string_view s) {
@@ -651,40 +679,40 @@ fs::path install(const Options& opt, const Log& log) {
     fs::path dlc = opt.dlc.empty() ? fs::path() : clean(opt.dlc);
     fs::path update = opt.update.empty() ? fs::path() : game_folder(opt.update);
     fs::path prepare = root / L"prepare", image = root / L"game", exe = root / kGameExe;
-    auto step = [&](double done, const wchar_t* what) {
+    auto step = [&](double done, const std::wstring& what) {
         if (opt.progress)
-            opt.progress(done, what);
+            opt.progress(done, what.c_str());
     };
-    step(0, L"Checking your dump");
+    step(0, tr(L"Checking your dump"));
     if (inside(save, game))
-        fail(L"Choose a save folder outside the game folder. Setup never writes into the game folder.");
+        fail(tr(L"Choose a save folder outside the game folder. Setup never writes into the game folder."));
     if (inside(root, game) || inside(game, root))
-        fail(L"Keep the game folder and this folder apart (neither inside the other).");
+        fail(tr(L"Keep the game folder and this folder apart (neither inside the other)."));
     std::error_code dlc_ec;
     if (!dlc.empty() && !fs::is_directory(dlc, dlc_ec))
-        fail(L"The DLC folder does not exist:\n" + text(dlc) + L"\n\nChoose another one, or leave it empty.");
+        fail(tr(L"The DLC folder does not exist:\n") + text(dlc) + tr(L"\n\nChoose another one, or leave it empty."));
     if (!dlc.empty() && same_path(dlc, save / L"addcont"))
         dlc.clear(); // the save folder's addcont is always read
 
     std::error_code ec;
     std::vector<std::wstring> missing = missing_game_files(game);
     if (!missing.empty())
-        fail(L"This folder isn't a decrypted Deception dump:\n" + text(game) +
-             L"\n\nMissing: " + join(missing));
+        fail(tr(L"This folder isn't a decrypted Deception dump:\n") + text(game) +
+             tr(L"\n\nMissing: ") + join(missing));
     if (!update.empty()) {
         missing = missing_update_files(update);
         if (!missing.empty())
-            fail(L"This folder isn't a decrypted update:\n" + text(update) + L"\n\nMissing: " + join(missing) +
-                 L"\n\nChoose another one, or leave it empty.");
+            fail(tr(L"This folder isn't a decrypted update:\n") + text(update) + tr(L"\n\nMissing: ") + join(missing) +
+                 tr(L"\n\nChoose another one, or leave it empty."));
         if (inside(save, update) || inside(root, update) || inside(update, root))
-            fail(L"Keep the update folder apart from this folder and the save folder.");
+            fail(tr(L"Keep the update folder apart from this folder and the save folder."));
     }
     for (const fs::path& f : {exe, prepare / L"run.py", root / L"release.txt"})
         if (!fs::is_regular_file(f, ec))
-            fail(text(f) + L" is missing." + kIncomplete);
+            fail(text(f) + L" is missing." + tr(kIncomplete));
     std::vector<std::wstring> python = python_command(prepare);
 
-    step(0.1, L"Preparing the game from your dump");
+    step(0.1, tr(L"Preparing the game from your dump"));
     log(L"Preparing the game from " + text(game));
     fs::remove(image / L"release.txt", ec); // the image is this release's only once it is complete
     std::vector<std::wstring> command = python;
@@ -698,17 +726,17 @@ fs::path install(const Options& opt, const Log& log) {
     setenv("PYTHONIOENCODING", "utf-8", 1);
 #endif
     if (unsigned long code = run(command, prepare, log))
-        fail(L"Preparing the game failed (exit code " + std::to_wstring(code) + L"). The log says why.");
+        fail(tr(L"Preparing the game failed (exit code ") + std::to_wstring(code) + tr(L"). The log says why."));
 
     // On a CPU without some instruction sets the game uses, the sites that use them are rewritten
     // (run.py's play does this at every start; here once).
-    step(0.8, L"Checking this PC's CPU");
+    step(0.8, tr(L"Checking this PC's CPU"));
     std::wstring cpu;
     unsigned long code = run({text(exe), L"--cpu-features"}, root, log, &cpu);
     if (code == 20)
-        fail(L"This PC's CPU cannot run the game:\n" + cpu);
+        fail(tr(L"This PC's CPU cannot run the game:\n") + cpu);
     if (code)
-        fail(L"The game does not start (exit code " + std::to_wstring(code) + L")." + kIncomplete);
+        fail(tr(L"The game does not start (exit code ") + std::to_wstring(code) + tr(L").") + tr(kIncomplete));
     if (cpu.find(L"CPU: missing") != std::wstring::npos) {
         command = python;
         command.insert(command.end(), {text(prepare / L"scripts" / L"isa_rewrite.py"),
@@ -722,7 +750,7 @@ fs::path install(const Options& opt, const Log& log) {
     write_text(image / L"release.txt", read_text(root / L"release.txt"));
     log(L"prepared " + text(image));
 
-    step(0.9, L"Writing the settings and folders");
+    step(0.9, tr(L"Writing the settings and folders"));
     fs::path settings = root / L"settings.ini";
     if (!fs::exists(settings, ec)) {
         if (!fs::copy_file(prepare / L"settings.example.ini", settings, ec))
@@ -732,7 +760,7 @@ fs::path install(const Options& opt, const Log& log) {
 
     fs::create_directories(save, ec);
     if (!fs::is_directory(save, ec))
-        fail(L"Cannot create the save folder " + text(save));
+        fail(tr(L"Cannot create the save folder ") + text(save));
     if (opt.copy_saves_from && !same_path(*opt.copy_saves_from, save)) {
         for (const wchar_t* f : kSaveFolders) {
             fs::path from = *opt.copy_saves_from / f;
@@ -759,7 +787,7 @@ fs::path install(const Options& opt, const Log& log) {
     log(L"wrote    paths.ini (game " + text(game) + (update.empty() ? L"" : L", update " + text(update)) +
         L", save " + text(save) +
         (dlc.empty() ? L"" : L", dlc " + text(dlc)) + L")");
-    step(1, L"Ready to play");
+    step(1, tr(L"Ready to play"));
     return exe;
 }
 

@@ -9,6 +9,7 @@
  *     dlc=<optional: one more folder of DLC, read next to save's addcont, e.g. shadPS4's addcont>
  * Narrow strings are UTF-8 (Windows: the manifest's activeCodePage). */
 #include "launcher.h"
+#include "ui_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,8 +36,7 @@
 #define SETUP "deception-setup"
 #endif
 
-#define TITLE "Deception IV: The Nightmare Princess"
-#define RUN_SETUP "Run " SETUP " (in the game's folder) to set the game up."
+#define TITLE ui_text("Deception IV: The Nightmare Princess")
 
 static char exe_dir[PATH_CHARS], game[PATH_CHARS], save[PATH_CHARS], cache[PATH_CHARS], dlc[PATH_CHARS], update[PATH_CHARS];
 static char boot[PATH_CHARS], profile[PATH_CHARS], isa[PATH_CHARS], log_path[PATH_CHARS];
@@ -52,6 +52,16 @@ static void complain(const char *message) {
 #else
     if (unattended) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, TITLE, message, NULL);
 #endif
+}
+
+/* A message that ends by sending the player to the setup: the text (a format with one %s at most,
+ * the folder), a blank line, and where the setup is. */
+static void complain_setup(const char *format, const char *folder) {
+    char message[3 * PATH_CHARS], run[256];
+    snprintf(run, sizeof run, ui_text("Run %s (in the game's folder) to set the game up."), SETUP);
+    const int n = snprintf(message, sizeof message, format, folder);
+    if (n >= 0 && (size_t)n < sizeof message) snprintf(message + n, sizeof message - (size_t)n, "\n\n%s", run);
+    complain(message);
 }
 
 #ifdef _WIN32
@@ -121,7 +131,8 @@ static void set_env(const char *name, const char *value) {
 static int by_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
 
 /* Mods: each folder of mods/ next to the exe with a mod.ini, in name order (later ones win where
- * two change one entry). mod.ini: enabled=0 skips it; language=<n> sets the game's text language
+ * two change one entry). mod.ini: enabled=0 skips it; ui_language=zh-CN shows the UI in Chinese
+ * (src/ui_text.h) unless settings.ini says otherwise; language=<n> sets the game's text language
  * (the PS4 system language: 0 Japanese, 1 English, ...) unless DECEPTION_LANGUAGE is set. */
 static void find_mods(void) {
     char root[PATH_CHARS], names[16][256];
@@ -171,6 +182,7 @@ static void find_mods(void) {
         if (!enabled) continue;
         snprintf(mod_dirs[mod_dir_count++], PATH_CHARS, "%s", dir);
         if (language[0]) set_env("DECEPTION_LANGUAGE", language);
+        ui_language_from_ini(ini);
     }
 }
 
@@ -280,12 +292,12 @@ static void report_crash(const char *log_dir, unsigned long code) {
     if (from) fclose(from);
     if (!to) snprintf(crash, sizeof crash, "%s", log_path);
     snprintf(message, sizeof message,
-             "The game closed unexpectedly (exit code 0x%08lx%s%s).\n\nIts log was kept as:\n%s\n\n"
-             "Please attach that file when you report the problem.",
+             ui_text("The game closed unexpectedly (exit code 0x%08lx%s%s).\n\nIts log was kept as:\n%s\n\n"
+                     "Please attach that file when you report the problem."),
              code, meaning[0] ? ": " : "", meaning, crash);
     fprintf(stderr, "ERROR: %s\n", message);
 #ifdef _WIN32
-    strncat(message, "\n\nOpen the log's folder now?", sizeof message - strlen(message) - 1);
+    strncat(message, ui_text("\n\nOpen the log's folder now?"), sizeof message - strlen(message) - 1);
     if (MessageBoxA(NULL, message, TITLE, MB_YESNO | MB_ICONERROR) == IDYES) {
         char command[PATH_CHARS + 64];
         snprintf(command, sizeof command, "explorer.exe /select,\"%s\"", crash);
@@ -392,14 +404,14 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     const char *recomplauncher = getenv("RECOMPLAUNCHER");
     if (recomplauncher && recomplauncher[0]) unattended = 1;
     if (!find_exe_dir()) {
-        complain("Cannot find the folder of deception.");
+        complain(ui_text("Cannot find the folder of deception."));
         return 1;
     }
 
-    char ini[PATH_CHARS], message[3 * PATH_CHARS];
+    char ini[PATH_CHARS];
     snprintf(ini, sizeof ini, "%s" SEP "paths.ini", exe_dir);
     if (!read_paths(ini)) {
-        complain("The game is not set up yet.\n\n" RUN_SETUP);
+        complain_setup(ui_text("The game is not set up yet."), "");
         return 1;
     }
     /* DECEPTION_SAVE_DIR overrides save= (a relative one is relative to the exe's folder). */
@@ -408,6 +420,14 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     /* DECEPTION_DLC_DIR overrides dlc= the same way. */
     const char *dlc_override = getenv("DECEPTION_DLC_DIR");
     if (dlc_override && dlc_override[0]) set_path(dlc, dlc_override);
+    /* The UI language (src/ui_text.h): the save folder's settings.ini, the one next to the exe, then
+     * the mods' mod.ini; the first ui_language wins, and DECEPTION_UI_LANGUAGE over them all. */
+    char language_ini[PATH_CHARS];
+    snprintf(language_ini, sizeof language_ini, "%s" SEP "settings.ini", save);
+    ui_language_from_ini(language_ini);
+    snprintf(language_ini, sizeof language_ini, "%s" SEP "settings.ini", exe_dir);
+    ui_language_from_ini(language_ini);
+    find_mods();
     snprintf(boot, sizeof boot, "%s" SEP "game" SEP "boot-linked.bin", exe_dir);
     snprintf(profile, sizeof profile, "%s" SEP "game" SEP "content.bin", exe_dir);
     snprintf(isa, sizeof isa, "%s" SEP "game" SEP "isa-rewrite.bin", exe_dir);
@@ -419,25 +439,22 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     snprintf(release, sizeof release, "%s" SEP "release.txt", exe_dir);
     first_line(release, current, sizeof current);
     if (!exists(boot) || !exists(profile) || strcmp(prepared_for, current)) {
-        complain("This version of the game is not set up yet.\n\n" RUN_SETUP);
+        complain_setup(ui_text("This version of the game is not set up yet."), "");
         return 1;
     }
     char eboot[PATH_CHARS];
     snprintf(eboot, sizeof eboot, "%s" SEP "eboot.bin", game);
     if (!exists(eboot)) {
-        snprintf(message, sizeof message, "The game folder is gone or has no eboot.bin:\n%s\n\n" RUN_SETUP, game);
-        complain(message);
+        complain_setup(ui_text("The game folder is gone or has no eboot.bin:\n%s"), game);
         return 1;
     }
     snprintf(eboot, sizeof eboot, "%s" SEP "eboot.bin", update);
     if (update[0] && !exists(eboot)) {
-        snprintf(message, sizeof message, "The update folder is gone or has no eboot.bin:\n%s\n\n" RUN_SETUP, update);
-        complain(message);
+        complain_setup(ui_text("The update folder is gone or has no eboot.bin:\n%s"), update);
         return 1;
     }
     if (!make_dirs(save)) {
-        snprintf(message, sizeof message, "Cannot create the save folder:\n%s\n\n" RUN_SETUP, save);
-        complain(message);
+        complain_setup(ui_text("Cannot create the save folder:\n%s"), save);
         return 1;
     }
 
@@ -482,7 +499,6 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     if (dlc[0]) { args[count++] = "--dlc"; args[count++] = dlc; }
     args[count++] = "--timeout"; args[count++] = "0";
     if (exists(isa)) { args[count++] = "--isa-rewrite"; args[count++] = isa; }
-    find_mods();
     for (int i = 0; i < mod_dir_count; ++i) { args[count++] = "--mod"; args[count++] = mod_dirs[i]; }
     for (int i = 1; i < *argc && count < (int)(sizeof args / sizeof *args) - 1; ++i)
         if (strcmp((*argv)[i], "--console")) args[count++] = (*argv)[i];
@@ -490,10 +506,10 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     printf("Launch: %s (%s)\nLaunch: game %s\nLaunch: save %s\nLaunch: cache %s\n", ini, current, game, save, cache);
     if (update[0]) printf("Launch: update %s\n", update);
     if (dlc[0]) printf("Launch: dlc %s\n", dlc);
-    /* After the log is open: the mods (src/runtime_mods.c) and the text language they set. */
+    /* After the log is open: the mods (src/runtime_mods.c) and the languages they and settings.ini set. */
     for (int i = 0; i < mod_dir_count; ++i) printf("Launch: mod %s\n", mod_dirs[i]);
     const char *game_language = getenv("DECEPTION_LANGUAGE");
-    printf("Launch: text language %s\n", game_language ? game_language : "1");
+    printf("Launch: text language %s, UI %s\n", game_language ? game_language : "1", ui_chinese() ? "Chinese" : "English");
     *argc = count;
     *argv = args;
     return 0;

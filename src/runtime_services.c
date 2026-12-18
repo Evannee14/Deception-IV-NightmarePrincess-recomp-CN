@@ -7,6 +7,7 @@
 #define _GNU_SOURCE
 #include "runtime.h"
 #include "gpu/deception_gpu.h"
+#include "ui_text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -345,6 +346,7 @@ static struct {
 } save_dialog;
 static char save_labels[33][2700], save_icons[33][720], save_question[2800];
 static const char *save_text(const char *english, const char *portuguese) {
+    if (ui_chinese()) return ui_text(english);
     const char *ui=getenv("DECEPTION_UI_LANGUAGE");
     int pt=ui && *ui ? !strncmp(ui,"pt",2) : language()==7 || language()==17;
     return pt ? portuguese : english;

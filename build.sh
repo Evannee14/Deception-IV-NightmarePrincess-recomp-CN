@@ -50,11 +50,12 @@ if [[ ${1:-} == --test ]]; then
         "$cc" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread "${cflags[@]}" -I. -Isrc "$source" "$@" -o "out/$name-test$exe"
         "out/$name-test$exe"
     }
-    run_test services tests/test_services.c "${compat[@]}"
+    run_test services tests/test_services.c src/ui_text.c "${compat[@]}"
     run_test savedata tests/test_savedata.c "${compat[@]}"
     run_test content tests/test_content.c "${compat[@]}"
     run_test eventflag tests/test_eventflag.c
     run_test json tests/test_json.c
+    run_test ui-text tests/test_ui_text.c
     run_test fiber tests/test_fiber.c
     run_test threadcalls tests/test_threadcalls.c "${compat[@]}"
     run_test net tests/test_net.c "${compat[@]}" "${net[@]}"

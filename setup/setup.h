@@ -59,6 +59,12 @@ std::filesystem::path path_of(const std::wstring& s);
 // UTF-8 to and from the wide text this setup uses.
 std::wstring widen(std::string_view s);
 std::string narrow(std::wstring_view s);
+// `english` in the UI language (src/ui_text.h): English, or Simplified Chinese.
+std::wstring tr(const wchar_t* english);
+// deception: the UI language for this release folder, unless DECEPTION_UI_LANGUAGE is set: the
+// ui_language of `root`'s settings.ini, else of an enabled mod's mod.ini (mods/*/mod.ini), as the
+// launcher reads them (src/launcher.c).
+void pick_ui_language(const std::filesystem::path& root);
 
 // The folder this exe is in.
 std::filesystem::path exe_folder();
