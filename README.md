@@ -1,165 +1,156 @@
-<img src="res/deception.png">
+<p align="center">
+  <img src="res/deception.png" alt="Deception IV">
+</p>
 
-# Deception IV: The Nightmare Princess (PS4) - Recompiled to PC
+<h1 align="center">影牢 ～另一位公主～ PC 移植版 · 简体中文版<br>Deception IV: The Nightmare Princess Recomp · Simplified Chinese</h1>
 
-[![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/deception-iv-nightmareprincess-recomp)
+《影牢 ～另一位公主～》（PS4 版）重编译为原生 PC 程序的 **简体中文版**，游戏时无需模拟器。游戏文本、字体和界面图片来自 PS3 版的中文汉化，
+移植到 PS4 版上运行；安装程序、启动器和游戏内页面也有中文界面。
 
-[![Get on Quiver Launcher](https://img.shields.io/badge/Get_on-Quiver-blue)](https://quiverlauncher.com/apps/deception-iv-the-nightmare-princess-deception-iv-the-nightmare-princess-recompil)
+*The **Simplified Chinese edition** of Deception IV: The Nightmare Princess (PS4), recompiled into a native PC
+program, no emulator while you play. The game's text, fonts and menu pictures come from the Chinese fan translation
+of the PS3 release, carried over to the PS4 version; the setup, the launcher and the in-game pages are in Chinese
+too.*
 
-An (obviously) unofficial port of the PS4 version of <b>Deception IV: The Nightmare Princess</b> to Windows and Linux, the latest game in KOEI TECMO's unique and undeerrated trap-laying action game series.
+本项目是 [rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp)
+的分支。原项目的完整说明（功能、按键、构建方法、技术细节等）见 [README_UPSTREAM.md](README_UPSTREAM.md) 或原项目页面。
 
-The game's own x86-64 code runs directly on the PC: the PS4 system libraries it calls are reimplemented, and its GPU commands are drawn with Vulkan.
+*A fork of [rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp).
+For the full documentation (features, controls, building, how it works), see [README_UPSTREAM.md](README_UPSTREAM.md)
+or the upstream page.*
 
-🚨 **No game files are included** 🚨
+> **发布版尚未提供。** 中文汉化属于 PS3 版的汉化作者，我们正在联系作者取得授权；取得授权后才会发布含中文补丁的版本。
+>
+> ***No release yet.** The Chinese translation belongs to the PS3 release's translators, whom we are contacting;
+> the release with the Chinese translation comes once they agree.*
+>
+> **本程序不含游戏本体。** 需要你自己的游戏文件。
+>
+> ***No game data is included.** You need your own copy of the game.*
 
-This requires you to provide a decrypted dump of your own copy of the game. Only tested with **CUSA02859** with **update 1.01**, may work with other versions but not guaranteed.
+## 内容 · What's in it
 
-## Features
+- **中文游戏文本：** PS3 版汉化的剧情、菜单、陷阱说明、DLC 文本、字体和界面图片，转换为 PS4 版格式，作为补丁在运行时替换原文件，不修改任何游戏文件。<br>
+  *The game in Chinese: the PS3 translation's story, menus, trap descriptions, DLC text, font and menu pictures,
+  converted to the PS4 version's formats and laid over the game while it runs, without changing any game file.*
+- **中文界面：** 安装程序、启动器提示和游戏内页面（显示设置、退出确认、存档界面等）为简体中文；安装程序中的“中文界面 / English UI”按钮可切换。<br>
+  *A Chinese interface: the setup, the launcher's messages and the in-game pages (display settings, exit prompt, save
+  screen and more), switched with the setup's "中文界面 / English UI" button.*
+- **与原版共存：** 可与已安装的原版并存，安装程序自动填入原有的游戏、更新、DLC 和存档文件夹。<br>
+  *Lives beside the original: next to a set-up original release, the setup fills in its game, update, DLC and save
+  folders.*
 
-- **Any window size:** windowed, borderless or fullscreen, at 720p, 900p, 1080p, 1440p, 4K and more. The game renders at its native 1080p and is scaled to the window, with AMD FSR 1 RCAS sharpening.
-- **Update and DLC support** from your own dumps.
-- **Built in skip intro:** (optionally) fast forwards to the title menu (NEW GAME / CONTINUE) in about 6 s: the logos, the autosave notice and "Press ANY button" are sped up / skipped.
-- **Display settings in the game:** press **F10**, or hold **Select** (View, Back, Share) for two
-  seconds, for window mode, resolution, VSync and more.
-- **Keyboard and any gamepad.** DualShock 4 and DualSense work as they are, Xbox-style pads by
-  button position.
-- **Easy setup:** point the installer at your dump, and it can add a desktop shortcut (on Linux, an application menu entry).
-- **Portable:** saves, settings and shader caches stay in the game's folder (nothing in `%APPDATA%`).
+## 需要准备 · What you need
 
-## Why not just use shadPS4?
+- 美版 PS4 游戏 **CUSA02859** 的解密文件，以及 **1.01 更新**（DLC 可选）<br>
+  *A decrypted dump of the US PS4 game **CUSA02859** and its **update 1.01** (DLC optional).*
+- Windows 10/11 64 位，支持 AVX 的 CPU，支持 Vulkan 1.3 的显卡（请更新驱动）<br>
+  *Windows 10/11 64-bit, a CPU with AVX, a GPU with Vulkan 1.3 and a current driver.*
 
-shadPS4 is a general PS4 emulator, and this project builds on its video core. It is made for this one game, so it can do things a general emulator does not:
+## 安装 · Install
 
-- **Sound and music.** The game's sound engine (KOEI TECMO's KTSL2 mixer and its streamed ATRAC9 music) is implemented in full, so sound effects and music play.
-- **Intro skip.** A start lands on the title menu in about 6 s, past the logos, the autosave notice and "Press ANY button".
-- **One-step setup.** Point the setup at your dump (and optionally its update and DLC): it prepares the game, adds a shortcut or menu entry, and that's it. No emulator settings or game list to manage.
-- **Portable.** Saves, settings, logs and shader caches stay in the game's folders; nothing goes to `%APPDATA%`.
-- **In-game display settings** (F10, or hold Select or Start): window mode, window size, monitor, VSync and sharpening, changed while you play, on a page styled like the game's own menus.
-- **Only options that work for this game.** No frame rate unlock that would speed the game up, no 4K or HDR switches it cannot use.
-- **Help when it breaks.** A crash keeps its log and says where it is; a freeze writes what every thread was doing.
+1. 从 [发布页](../../releases) 下载发布包（取得授权后提供），解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
+   *Download the release from the [releases page](../../releases) (once the translators agree) and unpack it
+   anywhere.*
+2. 运行 `deception-setup.exe`。<br>
+   *Run `deception-setup.exe`.*
+3. 选择 **游戏文件夹**、**更新文件夹**、**DLC 文件夹**（可选）和 **存档文件夹**。已装过原版的话，这些会自动填好。<br>
+   *Choose the **game**, **update**, **DLC** (optional) and **save** folders. With an existing install nearby they
+   are filled in.*
+4. 在 **中文翻译补丁** 一栏选择发布包中的补丁文件夹（含 `mod.ini` 的文件夹）。留空则运行原版英文游戏。<br>
+   *In the **Chinese translation mod** row, choose the release's mod folder (the one with `mod.ini`). Left empty,
+   the original English game runs.*
+5. 点“安装”，完成后点“开始游戏”。之后可直接运行 `deception.exe` 或桌面快捷方式。<br>
+   *Press **Install**, then **Play Game**. Later, start `deception.exe` or the shortcut.*
 
-What it does not change: the game still runs at its native 30 FPS (see [Frame rate](#frame-rate)) and renders at 1080p in 16:9, as it does on PS4 and on shadPS4.
+游戏文件、更新、DLC 和翻译补丁都只会被读取，不会被修改。随时可以重新运行安装程序更换文件夹或补丁。
 
-## Requirements
+*The game, update, DLC and mod folders are only read, never changed. Run the setup again any time to change them.*
 
-- **Windows:** Windows 10 or 11, 64-bit. Python and everything else comes with the release.
-- **Linux:** x86-64 with glibc 2.39 or newer (SteamOS 3.7, Ubuntu 24.04, Debian 13, Fedora 40 or
-  newer, Arch) and Python 3.10 or newer (`python3`) for the setup.
-- A CPU with AVX.
-- A GPU with Vulkan 1.3 and a current driver (on Linux, Mesa or the NVIDIA driver).
-- A decrypted dump of your own copy of the game: the folder with `eboot.bin`, `sce_module`,
-  `sce_sys` and `FILE_PS4`. Its update (patch) dump is optional but recommended.
+## 切换语言 · Languages
 
-## Install and play
+- **界面语言：** 安装程序中的“中文界面 / English UI”按钮，或 `settings.ini` 中的 `ui_language=`（`auto`、`en`、`zh-CN`）。
+  `auto` 时跟随翻译补丁或 Windows 显示语言。<br>
+  *The interface: the setup's "中文界面 / English UI" button, or `ui_language=` in `settings.ini` (`auto`, `en`,
+  `zh-CN`); `auto` follows the mod, else the Windows display language.*
+- **游戏文本：** 选择中文补丁时为中文，留空时为原版英文。<br>
+  *The game's text: Chinese with the Chinese mod chosen, the original English without it.*
 
-1. [Download the latest release here](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp/releases/latest)
-2. Unzip the release anywhere, for example `C:\Games\Deception`.
-3. Run `deception-setup.exe`.
-4. Choose your **game folder** (the dump), optionally an **update folder** (found by itself when it sits next to the game as `<game>-patch`, as shadPS4 keeps it) and a **DLC folder**, and a **save folder** (by default `save` inside the release folder). Each row says whether the folder is usable, and **Install** turns on once the game folder holds your dump. Press it: setup prepares the game from your dump in a few seconds and offers a desktop shortcut. Your dumps are only read, never changed.
-5. Press **Play Game**. Later, start `deception.exe` or the shortcut.
+## 补丁格式 · Mod format
 
-Run `deception-setup.exe` again any time to change folders; it offers to copy your saves when the save folder moves. Untick **Skip the intro** there (or set `skip_intro=0` in `settings.ini`) to see the logos and the title screen again.
+中文补丁以文件夹形式加载，其他翻译也可用同样的格式。补丁是一个文件夹，按游戏存档内的条目名存放替换文件：
 
-The setup also works from the command line:
-
-```
-deception-setup.exe --game <dump> [--update <folder>|--no-update] [--dlc <folder>|--no-dlc]
-                    [--save <folder>] [--skip-intro|--play-intro] [--shortcut desktop]
-```
-
-### Works with RecompLauncher
-
-This port works with [RecompLauncher](https://recomplauncher.com), which installs and updates it from these releases. Pick your dump on its setup screen: it prepares the game (your update is used when it sits next to the dump as `<game>-patch`), and the game's page shows the display, sound and intro settings. Saves go to `save` in the game's folder. The launcher reads `recomplauncher.json`, which comes with every release.
-
-### On Linux
-
-1. Extract the release anywhere you can write: `tar -xzf deception-pc-<version>-linux-x64.tar.gz -C ~/Games`
-2. Run `deception-setup`: from a file manager it asks with dialogs, in a terminal it asks there. It also
-   takes the same arguments as on Windows (`--game <dump> [--update <folder>] [--save <folder>] [--dlc <folder>]`).
-3. Start the game from the menu entry it adds, or run `./deception`.
-
-On a Steam Deck, do this in Desktop Mode; _Add a Non-Steam Game_ in Steam then lists the menu entry.
-
-### Updating
-
-Unzip the new release over the old folder and run the setup once more (the game asks you to). Your folders, saves and settings are kept.
-
-### DLC
-
-A DLC dump is a folder per add-on, named after its label (the end of its content ID), each with its `sce_sys` and `dlc` folders. shadPS4's `dlc/CUSA02859` folder works as it is:
+*The Chinese translation loads as a folder, and other translations can use the same format. A mod is a folder
+holding replacement files named after the game's archive entries:*
 
 ```
-<folder containing your DLCs>/
-  DLC0000000000001/
-    dlc/
-    sce_sys/
-  ...
+<补丁 mod>/
+  mod.ini
+  archive00/LANG_JP/STRING/MES_SYSTEM_JPN.BIN        替换 replaces FILE_PS4/archive00.lnk 中的该条目 · that entry
+  archive001/...                                     FILE_PS4/ARCHIVE/archive001.lnk
+  archive002/...                                     FILE_PS4/ARCHIVE/archive002.lnk
 ```
 
-## Settings
+```ini
+name=简体中文
+; 游戏以该语言运行（0 = 日文栏位，中文翻译替换了它）· the game's language (0: the Japanese slot)
+language=0
+; 界面语言 · the interface's language
+ui_language=zh-CN
+enabled=1
+```
 
-`settings.ini` in your save folder holds every setting, each with a comment. The **Display Settings** panel (**F10**, or hold **Select** for two seconds) changes most of them while the game runs and saves them when it closes:
+文件为 PS4 版解包后的格式，路径即条目在 `lfm_order*.bin` 中的名称，不区分大小写。详见 [src/runtime_mods.c](src/runtime_mods.c)。
 
-- window mode, windowed resolution (16:9 sizes, like the game; applied a second after you stop changing
-  it) and monitor. The fullscreen modes pick their size from the screen, with black bars when the
-  screen is not 16:9;
-- VSync, and tearing with VSync off (the least input delay);
-- sharpening (AMD FSR 1 RCAS, on by default), applied at once; **F9** also switches it over the game, to compare.
+*Files are entries as the PS4 game reads them once unpacked; their paths are the entries' names in `lfm_order*.bin`,
+in any letter case. See [src/runtime_mods.c](src/runtime_mods.c).*
 
-### Frame rate
+## 按键 · Keys
 
-The game runs at 30 FPS, as on PS4. Its logic advances one step per frame, so it cannot be unlocked: the engine has a dormant 60 FPS mode, but with it everything moves at double speed. No other cap is offered for the same reason.
+| 按键 Key | 功能 Action |
+|---|---|
+| **F10**，或按住 **Select** / **Start** 2 秒 | 显示设置 · display settings |
+| **F9** | 锐化开关 · sharpening on or off |
+| **F4**，或 **Select**+**Start** | 退出确认 · asks whether to exit |
+| **Alt+F4** | 直接关闭游戏 · closes the game at once |
 
-## Controls
+键盘和手柄按键见 [README_UPSTREAM.md](README_UPSTREAM.md#controls)。
 
-The game sees one DualShock 4. Any gamepad works, mapped by button position: on an Xbox pad A B X Y
-are Cross, Circle, Square, Triangle, LB/RB are L1/R1, LT/RT are L2/R2, Menu is Options and View
-clicks the touchpad. The keyboard works alongside a gamepad:
+*Keyboard and gamepad controls: see [README_UPSTREAM.md](README_UPSTREAM.md#controls).*
 
-| Keys                      | PS4                      |
-| ------------------------- | ------------------------ |
-| W A S D / I J K L         | left stick / right stick |
-| arrow keys                | d-pad                    |
-| Space, Enter              | Cross                    |
-| Escape, Backspace, `;`    | Circle                   |
-| F / H                     | Square / Triangle        |
-| Q, Page Up / O, Page Down | L1 / R1                  |
-| E / U                     | L2 / R2                  |
-| X / M                     | L3 / R3                  |
-| Tab, P                    | Options                  |
-| T                         | touchpad click           |
+## 已知问题 · Known issues
 
-| Shortcut                                     | What it does                                  |
-| -------------------------------------------- | --------------------------------------------- |
-| **F10**, or hold **Select** or **Start** 2 s | Display Settings                              |
-| **F9**                                       | sharpening on or off                          |
-| **F4**, or **Select**+**Start**              | asks "Exit Deception?" (No is selected first) |
-| **Alt+F4**                                   | closes the game without confirmation          |
+- 中文翻译使用游戏的日文语言栏位，字体为 PS3 版分辨率。<br>
+  *The Chinese translation uses the game's Japanese language slot, with the PS3 release's font resolution.*
+- 中文界面需要系统中文字体（Windows 自带微软雅黑；Linux 需安装 Noto Sans CJK 或文泉驿）。<br>
+  *The Chinese interface uses the system's CJK font (Microsoft YaHei on Windows; Noto Sans CJK or WenQuanYi on Linux).*
+- Linux 版安装程序暂为英文。<br>
+  *The Linux setup is in English for now.*
 
-## When something goes wrong
+遇到问题请 [提交 issue](../../issues)，并附上存档文件夹 `log` 中的 `deception.log`（崩溃时为 `crash-*.log`）。
 
-The game logs to `deception.log` in the `log` folder of your save folder. If it closes by itself, it
-says so and keeps that log as `crash-<date>-<time>.log` in the same folder; attach that file when
-you report the problem. If the picture freezes, leave the game running for half a minute before
-closing it: after 20 seconds without a new frame it writes what every thread is doing to the log.
+*Please [open an issue](../../issues) with `deception.log` from your save folder's `log` folder (`crash-*.log`
+after a crash).*
 
-## Building from source
+## 构建 · Building
 
-[docs/building.md](docs/building.md) covers the toolchain, building, tests and packaging, and
-[docs/development.md](docs/development.md) how the runner works and how to work on it.
+见 [docs/building.md](docs/building.md)。本分支可在含空格的路径中构建；MSYS2 不在 `C:\msys64` 时，设置 `MSYS2_ROOT`。
 
-## 🤖 AI usage disclaimer 🤖
+*See [docs/building.md](docs/building.md). This fork builds in paths with spaces; set `MSYS2_ROOT` when MSYS2 is not
+in `C:\msys64`.*
 
-**_This project was thoroughly made by AI._**
+## 鸣谢 · Credits
 
-I (human) am a programmer, but I know nothing about C++ which is required to make this possible. And so, I've done precisely three things in this project:
+- **原移植项目 · The original port**：[rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp)
+  （完整名单见 [README_UPSTREAM.md](README_UPSTREAM.md#credits-and-license) · full credits there）。
+- **中文翻译 · Chinese translation**：PS3 版民间汉化的作者（正在联系授权 · being contacted for permission）。
+- [shadPS4](https://github.com/shadps4-emu/shadPS4)、[theatrhythm-fbl-pc](https://github.com/YAPhoa/theatrhythm-fbl-pc)。
 
-1. Paid for AI
-2. Told AI what to do
-3. Tested out whatever AI did
+## 许可与声明 · License and legal
 
-## Credits and license
+代码采用 [GPL-2.0-or-later](LICENSE)。本项目为粉丝作品，供拥有正版游戏的玩家使用，与 KOEI TECMO 及索尼无关。仓库中不含任何游戏数据，请勿分享游戏文件。
+《影牢》（Deception）是 KOEI TECMO GAMES 的作品。
 
-Based on and inspired by [theatrhythm-fbl-pc](https://github.com/YAPhoa/theatrhythm-fbl-pc).
-
-GPL-2.0-or-later, see [LICENSE](LICENSE). The overlay uses the fonts DejaVu Sans (Bitstream Vera license), Cinzel and Josefin Slab (SIL Open Font License 1.1); their licenses are in `gpu/third_party/fonts`. Runtime follows [shadPS4](https://github.com/shadps4-emu/shadPS4). Deception IV: The Nightmare Princess is a game by KOEI TECMO GAMES; this project is not affiliated with or endorsed by them.
+*The code is under [GPL-2.0-or-later](LICENSE). A fan project for people who own the game, not affiliated with or
+endorsed by KOEI TECMO or Sony. This repository contains no game data; do not share the game's files. Deception IV:
+The Nightmare Princess is a game by KOEI TECMO GAMES.*
