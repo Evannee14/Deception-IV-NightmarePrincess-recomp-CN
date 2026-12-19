@@ -97,8 +97,8 @@ constexpr wchar_t kUsage[] =
     L"                skip the start-up logos and notices, or show them again\n"
     L"                (settings.ini skip_intro; default: leave it as it is)\n"
     L"  --shortcut    also write the game's shortcut into this folder, or onto the Desktop\n"
-    L"  --mod         a mod folder (mod.ini and archive folders, e.g. the Chinese translation) to copy into\n"
-    L"                mods\\ and turn on; --no-mod turns the installed mods off (default: leave them)\n"
+    L"  --mod         a mod folder (mod.ini and archive folders, e.g. the Chinese translation) laid over\n"
+    L"                the game; only ever read (default: the one paths.ini names); --no-mod runs without\n"
     L"  --ui-language the language of the setup, the launcher and the in-game pages (settings.ini\n"
     L"                ui_language; default: leave it as it is)\n"
     L"  --progress    also print each step as \"progress <0 to 1> <step>\" (RecompLauncher)\n"
@@ -146,13 +146,12 @@ int run_cli(const std::vector<std::wstring>& args) {
         setup::Options opt;
         opt.root = setup::exe_folder();
         opt.game = game;
-        if (!mod.empty() || no_mod)
-            opt.mod = fs::path(mod);
         if (!ui_language.empty())
             opt.ui_language = ui_language;
         auto old = setup::remembered_paths(opt.root);
         opt.save = !save.empty() ? fs::path(save) : old ? old->save : setup::default_save();
         opt.dlc = no_dlc ? fs::path() : !dlc.empty() ? fs::path(dlc) : old ? old->dlc : fs::path();
+        opt.mod = no_mod ? fs::path() : !mod.empty() ? fs::path(mod) : old ? old->mod : fs::path();
         opt.update = no_update            ? fs::path()
                      : !update.empty()    ? fs::path(update)
                      : old && !old->update.empty() ? old->update
@@ -497,16 +496,14 @@ void validate() {
     ui.save.note = !ui.save.ok                         ? tr(L"Required")
                    : fs::is_directory(fs::path(save), ec) ? tr(L"Folder found")
                                                         : tr(L"Created when you install");
-    // The translation mod: a folder to copy into mods\ (or one there already); empty turns the installed one off.
+    // The translation mod: a folder laid over the game, as paths.ini names the game (optional).
     std::wstring mod = text_of(ui.mod.edit);
     std::wstring mod_name = mod.empty() ? L"" : setup::mod_name(mod);
     ui.mod.ok = mod.empty() || !mod_name.empty();
-    ui.mod.note = mod.empty()                              ? (setup::installed_mod(ui.root).empty() ? tr(L"Optional: none chosen")
-                                                                                                    : tr(L"Turned off when you install"))
-                  : !fs::is_directory(fs::path(mod), ec)   ? tr(L"Folder not found")
-                  : mod_name.empty()                       ? tr(L"Not a mod: no mod.ini or archive folders")
-                  : setup::same_path(fs::path(mod).parent_path(), ui.root / L"mods") ? tr(L"Installed: ") + mod_name
-                                                           : tr(L"Mod found: ") + mod_name;
+    ui.mod.note = mod.empty()                            ? tr(L"Optional: none chosen")
+                  : !fs::is_directory(fs::path(mod), ec) ? tr(L"Folder not found")
+                  : mod_name.empty()                     ? tr(L"Not a mod: no mod.ini or archive folders")
+                                                         : tr(L"Mod found: ") + mod_name;
     EnableWindow(ui.install, !ui.busy && ui.game.ok && ui.update.ok && ui.dlc.ok && ui.save.ok && ui.mod.ok);
     InvalidateRect(ui.wnd, nullptr, FALSE);
     InvalidateRect(ui.install, nullptr, FALSE);
@@ -685,9 +682,9 @@ void create_controls() {
         SetWindowTextW(ui.game.edit, paths->game.c_str());
         SetWindowTextW(ui.update.edit, paths->update.c_str());
         SetWindowTextW(ui.dlc.edit, paths->dlc.c_str());
+        SetWindowTextW(ui.mod.edit, paths->mod.c_str());
     }
     SetWindowTextW(ui.save.edit, save.c_str());
-    SetWindowTextW(ui.mod.edit, setup::installed_mod(ui.root).c_str());
     // What settings.ini says now; Install writes the box's state, so unticking it brings the logos back.
     ui.skip = setup::skip_intro(ui.root, save);
     show_start_status();

@@ -284,7 +284,7 @@ std::wstring strip(const std::wstring& s) {
 }
 
 void write_paths(const fs::path& ini, const fs::path& game, const fs::path& update, const fs::path& save,
-                 const fs::path& dlc) {
+                 const fs::path& dlc, const fs::path& mod) {
 #ifdef _WIN32
     const std::string setup = "deception-setup.exe";
 #else
@@ -296,12 +296,15 @@ void write_paths(const fs::path& ini, const fs::path& game, const fs::path& upda
                     "; update: optional, the dump of its update (patch), laid over the game. Only ever read." + nl +
                     "; save: your saves, and deception.log in its log folder." + nl +
                     "; dlc: optional, one more folder of DLC (e.g. shadPS4's addcont), next to save's addcont." + nl +
+                    "; mod: optional, a mod folder (mod.ini and archive folders, e.g. the Chinese translation)," + nl +
+                    ";      laid over the game's archives. Only ever read." + nl +
                     "; Shader caches: the shaders folder next to the game's exe (cache=<folder> moves them)." + nl +
                     "[paths]" + nl +
                     "game=" + narrow(text(game)) + nl +
                     (update.empty() ? std::string() : "update=" + narrow(text(update)) + nl) +
                     "save=" + narrow(text(save)) + nl +
-                    (dlc.empty() ? std::string() : "dlc=" + narrow(text(dlc)) + nl));
+                    (dlc.empty() ? std::string() : "dlc=" + narrow(text(dlc)) + nl) +
+                    (mod.empty() ? std::string() : "mod=" + narrow(text(mod)) + nl));
 }
 
 // The key of a settings.ini line ("key=value", gpu/shim/deception_settings.cpp), lower case; empty
@@ -315,44 +318,6 @@ std::wstring setting_key(std::string_view line) {
 // `key`'s value in a settings.ini: the last line that sets it wins, as in the game.
 std::optional<std::wstring> read_setting(const fs::path& ini, const std::wstring& key);
 void write_setting(const fs::path& ini, const std::wstring& key, const std::wstring& value);
-
-// The folders of root\mods that are mods (mod_name), by name.
-std::vector<fs::path> mod_folders(const fs::path& root) {
-    std::error_code ec;
-    std::vector<fs::path> mods;
-    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
-        if (it->is_directory(ec) && !mod_name(it->path()).empty())
-            mods.push_back(it->path());
-    std::sort(mods.begin(), mods.end());
-    return mods;
-}
-
-// Opt.mod at install: `mod` copied into root\mods (a folder of the same name there is replaced) and
-// turned on; empty turns every mod there off.
-void install_mod(const fs::path& root, const fs::path& mod, const Log& log) {
-    std::error_code ec;
-    if (mod.empty()) {
-        for (const fs::path& m : mod_folders(root)) {
-            write_setting(m / L"mod.ini", L"enabled", L"0");
-            log(L"turned   off mod " + text(m));
-        }
-        return;
-    }
-    fs::path target = root / L"mods" / clean(mod).filename();
-    if (!same_path(mod, target)) {
-        if (inside(target, mod) || inside(mod, target))
-            fail(L"Cannot copy " + text(mod) + L" to " + text(target));
-        if (!mod_name(target).empty())
-            fs::remove_all(target, ec);
-        fs::create_directories(target.parent_path(), ec);
-        fs::copy(mod, target, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
-        if (ec)
-            fail(L"Cannot copy " + text(mod) + L" to " + text(target) + L": " + widen(ec.message()));
-        log(L"copied   mod " + text(mod) + L" to " + text(target));
-    }
-    write_setting(target / L"mod.ini", L"enabled", L"1");
-    log(L"turned   on mod " + text(target));
-}
 
 std::optional<std::wstring> read_setting(const fs::path& ini, const std::wstring& key) {
     std::error_code ec;
@@ -460,34 +425,33 @@ std::wstring mod_name(const fs::path& folder) {
     return name && !name->empty() ? *name : clean(folder).filename().wstring();
 }
 
-fs::path installed_mod(const fs::path& root) {
-    for (const fs::path& m : mod_folders(root)) {
-        std::optional<std::wstring> enabled = read_setting(m / L"mod.ini", L"enabled");
-        if (!enabled || *enabled != L"0")
-            return m;
-    }
-    return {};
-}
-
-bool has_mods(const fs::path& root) {
-    return !mod_folders(root).empty();
-}
-
 void pick_ui_language(const fs::path& root) {
     const char* set = std::getenv("DECEPTION_UI_LANGUAGE");
     if (set && set[0]) return;
     std::optional<std::wstring> value = read_setting(root / L"settings.ini", L"ui_language");
-    std::error_code ec;
-    std::vector<fs::path> mods;
-    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
-        if (it->is_directory(ec)) mods.push_back(it->path());
-    std::sort(mods.begin(), mods.end());
-    for (const fs::path& mod : mods) {
-        if (value && !value->empty() && *value != L"auto") break;
-        std::optional<std::wstring> enabled = read_setting(mod / L"mod.ini", L"enabled");
-        if (!enabled || *enabled != L"0") value = read_setting(mod / L"mod.ini", L"ui_language");
+    auto chosen = [&] { return value && !value->empty() && *value != L"auto"; };
+    // The mod paths.ini names, then those in mods\ by name, as the launcher passes them.
+    std::vector<fs::path> mods, dropped;
+    try {
+        if (auto paths = read_paths(root); paths && !paths->mod.empty())
+            mods.push_back(paths->mod);
+    } catch (const Error&) {
     }
-    if (!value || value->empty() || *value == L"auto") return;
+    std::error_code ec;
+    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_directory(ec))
+            dropped.push_back(it->path());
+    std::sort(dropped.begin(), dropped.end());
+    mods.insert(mods.end(), dropped.begin(), dropped.end());
+    for (const fs::path& mod : mods) {
+        if (chosen())
+            break;
+        std::optional<std::wstring> enabled = read_setting(mod / L"mod.ini", L"enabled");
+        if (!enabled || *enabled != L"0")
+            value = read_setting(mod / L"mod.ini", L"ui_language");
+    }
+    if (!chosen())
+        return;
 #ifdef _WIN32
     _wputenv_s(L"DECEPTION_UI_LANGUAGE", value->c_str());
 #else
@@ -652,6 +616,8 @@ std::optional<Paths> read_paths_file(const fs::path& ini, const fs::path& root) 
             paths.dlc = clean(root / path_of(value));
         else if (key == L"update")
             paths.update = clean(root / path_of(value));
+        else if (key == L"mod")
+            paths.mod = clean(root / path_of(value));
     }
     if (paths.game.empty() || paths.save.empty())
         return std::nullopt;
@@ -775,8 +741,9 @@ fs::path install(const Options& opt, const Log& log) {
     std::error_code dlc_ec;
     if (!dlc.empty() && !fs::is_directory(dlc, dlc_ec))
         fail(tr(L"The DLC folder does not exist:\n") + text(dlc) + tr(L"\n\nChoose another one, or leave it empty."));
-    if (opt.mod && !opt.mod->empty() && mod_name(*opt.mod).empty())
-        fail(tr(L"This folder isn't a mod (no mod.ini and archive folders):\n") + text(*opt.mod));
+    const fs::path mod = opt.mod.empty() ? fs::path() : clean(opt.mod);
+    if (!mod.empty() && mod_name(mod).empty())
+        fail(tr(L"This folder isn't a mod (no mod.ini and archive folders):\n") + text(mod));
     if (!dlc.empty() && same_path(dlc, save / L"addcont"))
         dlc.clear(); // the save folder's addcont is always read
 
@@ -877,12 +844,10 @@ fs::path install(const Options& opt, const Log& log) {
             log(L"set      ui_language=" + *opt.ui_language + L" in " + text(ini));
         }
     }
-    if (opt.mod)
-        install_mod(root, *opt.mod, log);
-    write_paths(root / L"paths.ini", game, update, save, dlc);
+    write_paths(root / L"paths.ini", game, update, save, dlc, mod);
     log(L"wrote    paths.ini (game " + text(game) + (update.empty() ? L"" : L", update " + text(update)) +
         L", save " + text(save) +
-        (dlc.empty() ? L"" : L", dlc " + text(dlc)) + L")");
+        (dlc.empty() ? L"" : L", dlc " + text(dlc)) + (mod.empty() ? L"" : L", mod " + text(mod)) + L")");
     step(1, tr(L"Ready to play"));
     return exe;
 }

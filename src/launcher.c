@@ -39,6 +39,7 @@
 #define TITLE ui_text("Deception IV: The Nightmare Princess")
 
 static char exe_dir[PATH_CHARS], game[PATH_CHARS], save[PATH_CHARS], cache[PATH_CHARS], dlc[PATH_CHARS], update[PATH_CHARS];
+static char mod[PATH_CHARS]; /* paths.ini mod=: the mod folder the setup names, empty for none */
 static char boot[PATH_CHARS], profile[PATH_CHARS], isa[PATH_CHARS], log_path[PATH_CHARS];
 static char *args[96];
 static char mod_dirs[16][PATH_CHARS];
@@ -112,6 +113,7 @@ static int read_paths(const char *ini) {
         else if (!strcasecmp(key, "cache")) set_path(cache, value);
         else if (!strcasecmp(key, "dlc")) set_path(dlc, value);
         else if (!strcasecmp(key, "update")) set_path(update, value);
+        else if (!strcasecmp(key, "mod")) set_path(mod, value);
     }
     fclose(f);
     if (!cache[0]) default_cache(cache);
@@ -130,8 +132,37 @@ static void set_env(const char *name, const char *value) {
 
 static int by_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
 
-/* Mods: each folder of mods/ next to the exe with a mod.ini, in name order (later ones win where
- * two change one entry). mod.ini: enabled=0 skips it; ui_language=zh-CN shows the UI in Chinese
+/* A mod folder with a mod.ini: passed as --mod unless its enabled=0; its language= sets the game's
+ * text language and its ui_language= the UI's (src/ui_text.h), unless set already. */
+static void use_mod(const char *dir) {
+    char ini[PATH_CHARS], line[512];
+    snprintf(ini, sizeof ini, "%s" SEP "mod.ini", dir);
+    FILE *f = fopen(ini, "rb");
+    if (!f) { printf("Launch: %s has no mod.ini; not used\n", dir); return; }
+    int enabled = 1;
+    char language[16] = "";
+    while (fgets(line, sizeof line, f)) {
+        char *key = line;
+        if (!memcmp(key, "\xEF\xBB\xBF", 3)) key += 3;
+        char *eq = strchr(key, '=');
+        if (!eq) continue;
+        *eq = 0;
+        key = trim(key);
+        char *value = trim(eq + 1);
+        if (!strcasecmp(key, "enabled")) enabled = strcmp(value, "0") != 0;
+        else if (!strcasecmp(key, "language")) snprintf(language, sizeof language, "%s", value);
+    }
+    fclose(f);
+    if (!enabled || mod_dir_count == 16) return;
+    for (int i = 0; i < mod_dir_count; ++i)
+        if (!strcmp(mod_dirs[i], dir)) return;
+    snprintf(mod_dirs[mod_dir_count++], PATH_CHARS, "%s", dir);
+    if (language[0]) set_env("DECEPTION_LANGUAGE", language);
+    ui_language_from_ini(ini);
+}
+
+/* Mods: each folder of mods/ next to the exe with a mod.ini, in name order (the one paths.ini names
+ * comes after them; later ones win where two change one entry). mod.ini: enabled=0 skips it; ui_language=zh-CN shows the UI in Chinese
  * (src/ui_text.h) unless settings.ini says otherwise; language=<n> sets the game's text language
  * (the PS4 system language: 0 Japanese, 1 English, ...) unless DECEPTION_LANGUAGE is set. */
 static void find_mods(void) {
@@ -160,29 +191,9 @@ static void find_mods(void) {
 #endif
     qsort(names, (size_t)count, sizeof names[0], by_name);
     for (int i = 0; i < count; ++i) {
-        char dir[PATH_CHARS], ini[PATH_CHARS], line[512];
+        char dir[PATH_CHARS];
         snprintf(dir, sizeof dir, "%s" SEP "%s", root, names[i]);
-        snprintf(ini, sizeof ini, "%s" SEP "mod.ini", dir);
-        FILE *f = fopen(ini, "rb");
-        if (!f) continue;
-        int enabled = 1;
-        char language[16] = "";
-        while (fgets(line, sizeof line, f)) {
-            char *key = line;
-            if (!memcmp(key, "\xEF\xBB\xBF", 3)) key += 3;
-            char *eq = strchr(key, '=');
-            if (!eq) continue;
-            *eq = 0;
-            key = trim(key);
-            char *value = trim(eq + 1);
-            if (!strcasecmp(key, "enabled")) enabled = strcmp(value, "0") != 0;
-            else if (!strcasecmp(key, "language")) snprintf(language, sizeof language, "%s", value);
-        }
-        fclose(f);
-        if (!enabled) continue;
-        snprintf(mod_dirs[mod_dir_count++], PATH_CHARS, "%s", dir);
-        if (language[0]) set_env("DECEPTION_LANGUAGE", language);
-        ui_language_from_ini(ini);
+        use_mod(dir);
     }
 }
 
@@ -428,6 +439,8 @@ int launch_from_paths_ini(int *argc, char ***argv) {
     snprintf(language_ini, sizeof language_ini, "%s" SEP "settings.ini", exe_dir);
     ui_language_from_ini(language_ini);
     find_mods();
+    /* paths.ini's mod= last, so it wins where it and a mods/ folder change one entry. */
+    if (mod[0]) use_mod(mod);
     snprintf(boot, sizeof boot, "%s" SEP "game" SEP "boot-linked.bin", exe_dir);
     snprintf(profile, sizeof profile, "%s" SEP "game" SEP "content.bin", exe_dir);
     snprintf(isa, sizeof isa, "%s" SEP "game" SEP "isa-rewrite.bin", exe_dir);

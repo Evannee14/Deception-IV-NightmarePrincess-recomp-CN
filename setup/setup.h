@@ -27,9 +27,9 @@ struct Options {
     std::optional<std::filesystem::path> copy_saves_from; // the old save folder, whose saves go to `save`
     std::optional<bool> skip_intro; // settings.ini skip_intro to write; unset keeps what is there
     std::filesystem::path dlc; // optional: one more folder of DLC (e.g. shadPS4's addcont); empty for none
-    // deception: a mod folder (mod_name) to copy into mods\ and turn on; empty turns the installed
-    // mods off (enabled=0 in their mod.ini, nothing deleted); unset leaves mods\ as it is.
-    std::optional<std::filesystem::path> mod;
+    // deception: optional, a mod folder (mod_name, e.g. the Chinese translation) laid over the game's
+    // archives, which paths.ini names as it names the game; only ever read. Empty for none.
+    std::filesystem::path mod;
     std::optional<std::wstring> ui_language; // settings.ini ui_language to write; unset keeps what is there
     // optional: told each step as it starts (0 to 1, and what it does); RecompLauncher's progress lines
     std::function<void(double, const std::wstring&)> progress;
@@ -40,6 +40,7 @@ struct Paths {
     std::filesystem::path game, save;
     std::filesystem::path update; // empty when paths.ini names none
     std::filesystem::path dlc; // empty when paths.ini names none
+    std::filesystem::path mod; // deception: empty when paths.ini names none
 };
 
 // Save data in a save folder (what the runtime keeps there apart from the log).
@@ -75,10 +76,6 @@ void set_ui_language(const std::filesystem::path& root, const std::filesystem::p
 // A mod folder's name (its mod.ini's name=, else the folder's name): a mod.ini and an archive folder
 // (archive00, archive001...: src/runtime_mods.c). Empty when `folder` is no mod.
 std::wstring mod_name(const std::filesystem::path& folder);
-// The first mod in `root`\mods that is turned on, by folder name; empty when there is none.
-std::filesystem::path installed_mod(const std::filesystem::path& root);
-// Whether `root`\mods holds a mod at all (on or off).
-bool has_mods(const std::filesystem::path& root);
 
 // The folder this exe is in.
 std::filesystem::path exe_folder();
