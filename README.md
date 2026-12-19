@@ -73,8 +73,10 @@ or the upstream page.*
   `auto` 时跟随翻译补丁或 Windows 显示语言。<br>
   *The interface: the setup's "中文界面 / English UI" button, or `ui_language=` in `settings.ini` (`auto`, `en`,
   `zh-CN`); `auto` follows the mod, else the Windows display language.*
-- **游戏文本：** 选择中文补丁时为中文，留空时为原版英文。<br>
-  *The game's text: Chinese with the Chinese mod chosen, the original English without it.*
+- **游戏文本：** 由游戏内的“文字语言”选项决定。中文补丁替换的是 **日文**，所以请在游戏选项中把文字语言设为 **“日语”**（选“英语”则显示英文原文）。<br>
+  *The game's text: set by the game's own text-language option. The Chinese translation replaces the **Japanese**
+  text, so set the text language in the game's options to **"日语" (Japanese)**; "英语" (English) shows the original
+  English.*
 
 ## 补丁格式 · Mod format
 
@@ -120,8 +122,9 @@ in any letter case. See [src/runtime_mods.c](src/runtime_mods.c).*
 
 ## 已知问题 · Known issues
 
-- 中文翻译使用游戏的日文语言栏位，字体为 PS3 版分辨率。<br>
-  *The Chinese translation uses the game's Japanese language slot, with the PS3 release's font resolution.*
+- 中文翻译替换的是游戏的日文，游戏选项中的文字语言仍显示为“日语”；选“日语”即为中文。字体为 PS3 版分辨率。<br>
+  *The Chinese translation replaces the game's Japanese text, so the game's text-language option still says
+  "日语" (Japanese): that choice is Chinese. The font is at the PS3 release's resolution.*
 - 中文界面需要系统中文字体（Windows 自带微软雅黑；Linux 需安装 Noto Sans CJK 或文泉驿）。<br>
   *The Chinese interface uses the system's CJK font (Microsoft YaHei on Windows; Noto Sans CJK or WenQuanYi on Linux).*
 - Linux 版安装程序暂为英文。<br>
