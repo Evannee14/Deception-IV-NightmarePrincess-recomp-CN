@@ -313,6 +313,47 @@ std::wstring setting_key(std::string_view line) {
 }
 
 // `key`'s value in a settings.ini: the last line that sets it wins, as in the game.
+std::optional<std::wstring> read_setting(const fs::path& ini, const std::wstring& key);
+void write_setting(const fs::path& ini, const std::wstring& key, const std::wstring& value);
+
+// The folders of root\mods that are mods (mod_name), by name.
+std::vector<fs::path> mod_folders(const fs::path& root) {
+    std::error_code ec;
+    std::vector<fs::path> mods;
+    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_directory(ec) && !mod_name(it->path()).empty())
+            mods.push_back(it->path());
+    std::sort(mods.begin(), mods.end());
+    return mods;
+}
+
+// Opt.mod at install: `mod` copied into root\mods (a folder of the same name there is replaced) and
+// turned on; empty turns every mod there off.
+void install_mod(const fs::path& root, const fs::path& mod, const Log& log) {
+    std::error_code ec;
+    if (mod.empty()) {
+        for (const fs::path& m : mod_folders(root)) {
+            write_setting(m / L"mod.ini", L"enabled", L"0");
+            log(L"turned   off mod " + text(m));
+        }
+        return;
+    }
+    fs::path target = root / L"mods" / clean(mod).filename();
+    if (!same_path(mod, target)) {
+        if (inside(target, mod) || inside(mod, target))
+            fail(L"Cannot copy " + text(mod) + L" to " + text(target));
+        if (!mod_name(target).empty())
+            fs::remove_all(target, ec);
+        fs::create_directories(target.parent_path(), ec);
+        fs::copy(mod, target, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+        if (ec)
+            fail(L"Cannot copy " + text(mod) + L" to " + text(target) + L": " + widen(ec.message()));
+        log(L"copied   mod " + text(mod) + L" to " + text(target));
+    }
+    write_setting(target / L"mod.ini", L"enabled", L"1");
+    log(L"turned   on mod " + text(target));
+}
+
 std::optional<std::wstring> read_setting(const fs::path& ini, const std::wstring& key) {
     std::error_code ec;
     if (!fs::is_regular_file(ini, ec))
@@ -387,6 +428,49 @@ fs::path home() {
 
 std::wstring tr(const wchar_t* english) {
     return ui_chinese() ? widen(ui_text(narrow(english).c_str())) : std::wstring(english);
+}
+
+void set_ui_language(const fs::path& root, const fs::path& save, const std::wstring& value) {
+#ifdef _WIN32
+    _wputenv_s(L"DECEPTION_UI_LANGUAGE", value.c_str());
+#else
+    setenv("DECEPTION_UI_LANGUAGE", narrow(value).c_str(), 1);
+#endif
+    std::error_code ec;
+    std::vector<fs::path> inis = {root / L"settings.ini"};
+    if (!save.empty())
+        inis.push_back(save / L"settings.ini");
+    for (const fs::path& ini : inis)
+        if (fs::is_regular_file(ini, ec))
+            write_setting(ini, L"ui_language", value);
+}
+
+std::wstring mod_name(const fs::path& folder) {
+    std::error_code ec;
+    if (folder.empty() || !fs::is_regular_file(folder / L"mod.ini", ec))
+        return L"";
+    bool archives = false;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end && !archives; it.increment(ec)) {
+        std::wstring name = lower(it->path().filename().wstring());
+        archives = it->is_directory(ec) && name.rfind(L"archive", 0) == 0;
+    }
+    if (!archives)
+        return L"";
+    std::optional<std::wstring> name = read_setting(folder / L"mod.ini", L"name");
+    return name && !name->empty() ? *name : clean(folder).filename().wstring();
+}
+
+fs::path installed_mod(const fs::path& root) {
+    for (const fs::path& m : mod_folders(root)) {
+        std::optional<std::wstring> enabled = read_setting(m / L"mod.ini", L"enabled");
+        if (!enabled || *enabled != L"0")
+            return m;
+    }
+    return {};
+}
+
+bool has_mods(const fs::path& root) {
+    return !mod_folders(root).empty();
 }
 
 void pick_ui_language(const fs::path& root) {
@@ -691,6 +775,8 @@ fs::path install(const Options& opt, const Log& log) {
     std::error_code dlc_ec;
     if (!dlc.empty() && !fs::is_directory(dlc, dlc_ec))
         fail(tr(L"The DLC folder does not exist:\n") + text(dlc) + tr(L"\n\nChoose another one, or leave it empty."));
+    if (opt.mod && !opt.mod->empty() && mod_name(*opt.mod).empty())
+        fail(tr(L"This folder isn't a mod (no mod.ini and archive folders):\n") + text(*opt.mod));
     if (!dlc.empty() && same_path(dlc, save / L"addcont"))
         dlc.clear(); // the save folder's addcont is always read
 
@@ -783,6 +869,16 @@ fs::path install(const Options& opt, const Log& log) {
             log(L"set      skip_intro=" + value + L" in " + text(ini));
         }
     }
+    if (opt.ui_language) {
+        for (const fs::path& ini : {settings, save / L"settings.ini"}) {
+            if (!fs::is_regular_file(ini, ec))
+                continue;
+            write_setting(ini, L"ui_language", *opt.ui_language);
+            log(L"set      ui_language=" + *opt.ui_language + L" in " + text(ini));
+        }
+    }
+    if (opt.mod)
+        install_mod(root, *opt.mod, log);
     write_paths(root / L"paths.ini", game, update, save, dlc);
     log(L"wrote    paths.ini (game " + text(game) + (update.empty() ? L"" : L", update " + text(update)) +
         L", save " + text(save) +

@@ -85,6 +85,7 @@ constexpr wchar_t kUsage[] =
     L"                             [--save <folder>] [--copy-saves]\n"
     L"                             [--dlc <folder>|--no-dlc] [--skip-intro|--play-intro]\n"
     L"                             [--shortcut <folder>|desktop] [--progress]\n"
+    L"                             [--mod <folder>|--no-mod] [--ui-language en|zh-CN|auto]\n"
     L"  --game        the decrypted game dump (eboot.bin, sce_module, sce_sys, FILE_PS4); only ever read\n"
     L"  --update      its decrypted update (patch), laid over the game (default: the one paths.ini\n"
     L"                names, else <game>-patch next to it, as shadPS4 keeps it); --no-update runs without\n"
@@ -96,13 +97,17 @@ constexpr wchar_t kUsage[] =
     L"                skip the start-up logos and notices, or show them again\n"
     L"                (settings.ini skip_intro; default: leave it as it is)\n"
     L"  --shortcut    also write the game's shortcut into this folder, or onto the Desktop\n"
+    L"  --mod         a mod folder (mod.ini and archive folders, e.g. the Chinese translation) to copy into\n"
+    L"                mods\\ and turn on; --no-mod turns the installed mods off (default: leave them)\n"
+    L"  --ui-language the language of the setup, the launcher and the in-game pages (settings.ini\n"
+    L"                ui_language; default: leave it as it is)\n"
     L"  --progress    also print each step as \"progress <0 to 1> <step>\" (RecompLauncher)\n"
     L"Sets up the folder this exe is in. With no arguments, opens the setup window.";
 
 int run_cli(const std::vector<std::wstring>& args) {
     Console con;
-    std::wstring game, save, shortcut, dlc, update;
-    bool copy_saves = false, no_dlc = false, no_update = false, progress = false;
+    std::wstring game, save, shortcut, dlc, update, mod, ui_language;
+    bool copy_saves = false, no_dlc = false, no_update = false, progress = false, no_mod = false;
     std::optional<bool> skip_intro;
     for (size_t i = 0; i < args.size(); ++i) {
         const std::wstring& a = args[i];
@@ -111,6 +116,8 @@ int run_cli(const std::vector<std::wstring>& args) {
                               : a == L"--shortcut" ? &shortcut
                               : a == L"--dlc"      ? &dlc
                               : a == L"--update"   ? &update
+                              : a == L"--mod"      ? &mod
+                              : a == L"--ui-language" ? &ui_language
                                                    : nullptr;
         if (value && i + 1 < args.size()) {
             *value = args[++i];
@@ -124,6 +131,8 @@ int run_cli(const std::vector<std::wstring>& args) {
             no_dlc = true;
         } else if (a == L"--no-update") {
             no_update = true;
+        } else if (a == L"--no-mod") {
+            no_mod = true;
         } else {
             con.err(a == L"--help" || a == L"-h" ? kUsage : std::wstring(kUsage) + L"\n\nunexpected: " + a);
             return 2;
@@ -137,6 +146,10 @@ int run_cli(const std::vector<std::wstring>& args) {
         setup::Options opt;
         opt.root = setup::exe_folder();
         opt.game = game;
+        if (!mod.empty() || no_mod)
+            opt.mod = fs::path(mod);
+        if (!ui_language.empty())
+            opt.ui_language = ui_language;
         auto old = setup::remembered_paths(opt.root);
         opt.save = !save.empty() ? fs::path(save) : old ? old->save : setup::default_save();
         opt.dlc = no_dlc ? fs::path() : !dlc.empty() ? fs::path(dlc) : old ? old->dlc : fs::path();
@@ -181,6 +194,9 @@ enum : int {
     kSaveBrowse,
     kPlay,
     kSkipIntro,
+    kModEdit,
+    kModBrowse,
+    kLanguage,
 };
 // The fonts in setup.rc (RCDATA), the same as the game's Display Settings page.
 enum : int { kTitleFont = 201, kTextFont = 202 };
@@ -211,9 +227,11 @@ struct Folder {
 };
 
 struct Ui {
-    HWND wnd = nullptr, play = nullptr, install = nullptr, exit = nullptr, skip_intro = nullptr;
+    HWND wnd = nullptr, play = nullptr, install = nullptr, exit = nullptr, skip_intro = nullptr, language = nullptr;
     Folder game{L"GAME FOLDER", 90}, update{L"UPDATE FOLDER (OPTIONAL)", 166}, dlc{L"EXTRA DLC FOLDER (OPTIONAL)", 242},
-        save{L"SAVE FOLDER", 318};
+        save{L"SAVE FOLDER", 318}, mod{L"CHINESE TRANSLATION MOD (OPTIONAL)", 394};
+    LOGFONTW base_font = {};                 // the system's message font, which the fonts are made from
+    std::optional<std::wstring> ui_language; // chosen with the language button: Install writes it too
     std::vector<HWND> inputs; // disabled while installing (Play Game too, and until the folder is set up)
     HFONT font = nullptr, bold = nullptr, title = nullptr;
     HBRUSH field = nullptr;
@@ -226,9 +244,9 @@ struct Ui {
 Ui ui;
 
 // Layout in 96-dpi units; the client area is kWidth x kHeight.
-constexpr int kWidth = 640, kHeight = 570;
+constexpr int kWidth = 640, kHeight = 646;
 constexpr int kRowLeft = 44, kRowRight = 596, kRowHeight = 66, kFieldLeft = 58, kBrowseLeft = 480, kBrowseWidth = 100;
-constexpr int kPanelTop = 14, kPanelBottom = 448, kButtonsTop = 516;
+constexpr int kPanelTop = 14, kPanelBottom = 524, kButtonsTop = 592;
 
 int px(int v) {
     return MulDiv(v, static_cast<int>(ui.dpi), 96);
@@ -236,6 +254,8 @@ int px(int v) {
 float pxf(float v) {
     return v * static_cast<float>(ui.dpi) / 96.0f;
 }
+
+constexpr int kLanguageWidth = 120; // the language button, right of the intro box
 
 RECT rect(int x, int y, int w, int h) {
     return {px(x), px(y), px(x + w), px(y + h)};
@@ -355,13 +375,13 @@ void paint(HDC dc) {
     fill(dc, client, color::Back);
     RECT panel = rect(14, kPanelTop, kWidth - 28, kPanelBottom - kPanelTop);
     fill(dc, panel, color::Panel);
-    for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save})
+    for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save, &ui.mod})
         fill(dc, field_box(*f), color::Field);
     {
         Canvas c(dc);
         c.frame(panel);
         c.rule(pxf(kWidth * 0.28f), pxf(kWidth * 0.72f), pxf(66));
-        for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save}) {
+        for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save, &ui.mod}) {
             RECT row = rect(kRowLeft, f->y, kRowRight - kRowLeft, kRowHeight);
             c.rect(float(row.left), float(row.top), float(row.right), float(row.bottom), color::Hair, pxf(1.0f));
             RECT box = field_box(*f);
@@ -370,7 +390,7 @@ void paint(HDC dc) {
         c.rule(pxf(40), pxf(kWidth - 40), pxf(kPanelBottom + 56));
     }
     text(dc, tr(L"DECEPTION SETUP"), rect(0, 26, kWidth, 34), ui.title, color::Title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save}) {
+    for (const Folder* f : {&ui.game, &ui.update, &ui.dlc, &ui.save, &ui.mod}) {
         text(dc, tr(f->label), rect(kFieldLeft, f->y + 6, 260, 24), ui.bold, color::Text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         text(dc, f->note, rect(kFieldLeft + 260, f->y + 6, kRowRight - 16 - kFieldLeft - 260, 24), ui.font,
              f->ok ? color::Good : color::Bad, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -385,7 +405,8 @@ void paint(HDC dc) {
 void draw_button(const DRAWITEMSTRUCT& d) {
     HDC dc = d.hDC;
     RECT r = d.rcItem;
-    const bool browse = d.CtlID == kGameBrowse || d.CtlID == kUpdateBrowse || d.CtlID == kDlcBrowse || d.CtlID == kSaveBrowse;
+    const bool browse = d.CtlID == kGameBrowse || d.CtlID == kUpdateBrowse || d.CtlID == kDlcBrowse || d.CtlID == kSaveBrowse ||
+                        d.CtlID == kModBrowse || d.CtlID == kLanguage;
     fill(dc, r, d.hwndItem == ui.skip_intro || browse ? color::Panel : color::Back);
     bool disabled = d.itemState & ODS_DISABLED, pressed = d.itemState & ODS_SELECTED, focus = d.itemState & ODS_FOCUS;
     wchar_t label[128] = {};
@@ -476,7 +497,17 @@ void validate() {
     ui.save.note = !ui.save.ok                         ? tr(L"Required")
                    : fs::is_directory(fs::path(save), ec) ? tr(L"Folder found")
                                                         : tr(L"Created when you install");
-    EnableWindow(ui.install, !ui.busy && ui.game.ok && ui.update.ok && ui.dlc.ok && ui.save.ok);
+    // The translation mod: a folder to copy into mods\ (or one there already); empty turns the installed one off.
+    std::wstring mod = text_of(ui.mod.edit);
+    std::wstring mod_name = mod.empty() ? L"" : setup::mod_name(mod);
+    ui.mod.ok = mod.empty() || !mod_name.empty();
+    ui.mod.note = mod.empty()                              ? (setup::installed_mod(ui.root).empty() ? tr(L"Optional: none chosen")
+                                                                                                    : tr(L"Turned off when you install"))
+                  : !fs::is_directory(fs::path(mod), ec)   ? tr(L"Folder not found")
+                  : mod_name.empty()                       ? tr(L"Not a mod: no mod.ini or archive folders")
+                  : setup::same_path(fs::path(mod).parent_path(), ui.root / L"mods") ? tr(L"Installed: ") + mod_name
+                                                           : tr(L"Mod found: ") + mod_name;
+    EnableWindow(ui.install, !ui.busy && ui.game.ok && ui.update.ok && ui.dlc.ok && ui.save.ok && ui.mod.ok);
     InvalidateRect(ui.wnd, nullptr, FALSE);
     InvalidateRect(ui.install, nullptr, FALSE);
     InvalidateRect(ui.play, nullptr, FALSE);
@@ -546,6 +577,8 @@ void start_install() {
     opt.dlc = dlc;
     opt.update = update;
     opt.skip_intro = ui.skip;
+    opt.mod = fs::path(text_of(ui.mod.edit));
+    opt.ui_language = ui.ui_language;
     try {
         if (auto old = saves_to_move(opt.root, opt.save)) {
             std::wstring ask = tr(L"Copy your saves to the new save folder?\n\nFrom: ") + old->wstring() + tr(L"\nTo: ") + save;
@@ -615,14 +648,20 @@ void add_folder(Folder& f, int edit_id, int browse_id) {
                    browse_id);
 }
 
+void show_start_status();
+
 void create_controls() {
     // Tab order: the four folders top to bottom, the intro box, then the buttons.
     add_folder(ui.game, kGameEdit, kGameBrowse);
     add_folder(ui.update, kUpdateEdit, kUpdateBrowse);
     add_folder(ui.dlc, kDlcEdit, kDlcBrowse);
     add_folder(ui.save, kSaveEdit, kSaveBrowse);
-    ui.skip_intro = add(WC_BUTTONW, tr(L"Skip the intro to the title menu (skip_intro=0 in settings.ini brings it back)").c_str(),
-                        WS_TABSTOP | BS_OWNERDRAW, rect(kRowLeft + 4, 398, kRowRight - kRowLeft - 8, 30), kSkipIntro);
+    add_folder(ui.mod, kModEdit, kModBrowse);
+    ui.skip_intro = add(WC_BUTTONW, tr(L"Skip the intro to the title menu").c_str(), WS_TABSTOP | BS_OWNERDRAW,
+                        rect(kRowLeft + 4, 474, kRowRight - kRowLeft - 8 - kLanguageWidth - 12, 30), kSkipIntro);
+    // The language button names the other language in that language, so either reader finds it.
+    ui.language = add(WC_BUTTONW, ui_chinese() ? L"English UI" : L"中文界面", WS_TABSTOP | BS_OWNERDRAW,
+                      rect(kRowRight - kLanguageWidth, 474, kLanguageWidth, 30), kLanguage);
     // Play Game, Install and Exit, centred under the rule.
     constexpr int kButtonWidth = 156, kButtonGap = 12, kButtonsLeft = (kWidth - 3 * kButtonWidth - 2 * kButtonGap) / 2;
     ui.play = add(WC_BUTTONW, tr(L"Play Game").c_str(), WS_TABSTOP | BS_OWNERDRAW,
@@ -632,7 +671,7 @@ void create_controls() {
     ui.exit = add(WC_BUTTONW, tr(L"Exit").c_str(), WS_TABSTOP | BS_OWNERDRAW,
                   rect(kButtonsLeft + 2 * (kButtonWidth + kButtonGap), kButtonsTop, kButtonWidth, 36), IDCANCEL);
     ui.inputs = {ui.game.edit, ui.game.browse, ui.update.edit, ui.update.browse, ui.dlc.edit, ui.dlc.browse, ui.save.edit, ui.save.browse,
-                 ui.skip_intro, ui.exit};
+                 ui.mod.edit, ui.mod.browse, ui.skip_intro, ui.language, ui.exit};
 
     // Start from what the last install chose (paths.ini here, else the per-user copy), else an empty
     // game and DLC folder and save\ here.
@@ -648,10 +687,19 @@ void create_controls() {
         SetWindowTextW(ui.dlc.edit, paths->dlc.c_str());
     }
     SetWindowTextW(ui.save.edit, save.c_str());
+    SetWindowTextW(ui.mod.edit, setup::installed_mod(ui.root).c_str());
     // What settings.ini says now; Install writes the box's state, so unticking it brings the logos back.
     ui.skip = setup::skip_intro(ui.root, save);
+    show_start_status();
+    set_busy(false);
+}
+
+// What to do first: play, install, or choose the folders (again after the language changes).
+void show_start_status() {
+    std::optional<setup::Paths> paths;
     fs::path other;
     try {
+        paths = setup::remembered_paths(ui.root);
         if (!setup::read_paths(ui.root))
             other = setup::existing_install(ui.root);
     } catch (const setup::Error&) {
@@ -660,7 +708,30 @@ void create_controls() {
                : !other.empty()     ? tr(L"Found your existing install in ") + other.wstring() + tr(L": its folders are filled in. Press Install.")
                : paths              ? std::wstring(tr(L"This version isn't set up yet. Press Install."))
                                     : tr(L"Choose your game dump (and its update and a DLC folder if you have them), then press Install."));
-    set_busy(false);
+}
+
+void make_fonts();
+
+// The language button: the other language, at once and for the game (settings.ini ui_language).
+void toggle_language() {
+    const std::wstring value = ui_chinese() ? L"en" : L"zh-CN";
+    setup::set_ui_language(ui.root, fs::path(text_of(ui.save.edit)), value);
+    ui.ui_language = value;
+    make_fonts();
+    for (HWND h : {ui.game.edit, ui.game.browse, ui.update.edit, ui.update.browse, ui.dlc.edit, ui.dlc.browse, ui.save.edit,
+                   ui.save.browse, ui.mod.edit, ui.mod.browse, ui.skip_intro, ui.language, ui.play, ui.install, ui.exit})
+        SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(ui.font), FALSE);
+    for (HWND h : {ui.game.browse, ui.update.browse, ui.dlc.browse, ui.save.browse, ui.mod.browse})
+        SetWindowTextW(h, tr(L"Browse...").c_str());
+    SetWindowTextW(ui.skip_intro, tr(L"Skip the intro to the title menu").c_str());
+    SetWindowTextW(ui.language, ui_chinese() ? L"English UI" : L"中文界面");
+    SetWindowTextW(ui.play, tr(L"Play Game").c_str());
+    SetWindowTextW(ui.install, tr(L"Install").c_str());
+    SetWindowTextW(ui.exit, tr(L"Exit").c_str());
+    SetWindowTextW(ui.wnd, tr(kTitle).c_str());
+    show_start_status();
+    validate();
+    RedrawWindow(ui.wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
 LRESULT CALLBACK wnd_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -700,6 +771,12 @@ LRESULT CALLBACK wnd_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case kSaveBrowse:
             browse(ui.save.edit, tr(L"Select the save folder").c_str());
+            return 0;
+        case kModBrowse:
+            browse(ui.mod.edit, tr(L"Select the translation mod folder (the one with mod.ini)").c_str());
+            return 0;
+        case kLanguage:
+            toggle_language();
             return 0;
         }
         break;
@@ -752,6 +829,24 @@ LRESULT CALLBACK wnd_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(wnd, msg, wp, lp);
 }
 
+HFONT make_font(const LOGFONTW& base, const wchar_t* face, int height, int weight);
+bool load_font(int id);
+
+// Cinzel Bold and Josefin Slab SemiBold, as the game's pages, the system's font if they are missing;
+// deception: in Chinese (src/ui_text.h) Microsoft YaHei UI, as those fonts have no CJK glyphs and
+// GDI does not fall back from them. Again when the language changes.
+void make_fonts() {
+    static const bool title_font = load_font(kTitleFont), text_font = load_font(kTextFont);
+    const bool chinese = ui_chinese(), latin = !chinese && text_font;
+    const wchar_t* text_face = chinese ? L"Microsoft YaHei UI" : text_font ? L"Josefin Slab SemiBold" : nullptr;
+    for (HFONT f : {ui.font, ui.bold, ui.title})
+        if (f)
+            DeleteObject(f);
+    ui.font = make_font(ui.base_font, text_face, 15, FW_NORMAL);
+    ui.bold = make_font(ui.base_font, text_face, 16, latin ? FW_NORMAL : FW_SEMIBOLD);
+    ui.title = make_font(ui.base_font, chinese ? L"Microsoft YaHei UI" : title_font ? L"Cinzel" : nullptr, 28, FW_BOLD);
+}
+
 HFONT make_font(const LOGFONTW& base, const wchar_t* face, int height, int weight) {
     LOGFONTW lf = base;
     lf.lfHeight = -px(height);
@@ -780,14 +875,8 @@ int run_window(HINSTANCE inst) {
     ncm.cbSize = sizeof(ncm);
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0, ui.dpi);
     // Cinzel Bold and Josefin Slab SemiBold, as the game's pages; the system's font if they are missing.
-    // deception: in Chinese (src/ui_text.h) Microsoft YaHei UI, as those fonts have no CJK glyphs
-    // and GDI does not fall back from them.
-    const bool chinese = ui_chinese();
-    const bool title_font = !chinese && load_font(kTitleFont), text_font = !chinese && load_font(kTextFont);
-    const wchar_t* text_face = chinese ? L"Microsoft YaHei UI" : text_font ? L"Josefin Slab SemiBold" : nullptr;
-    ui.font = make_font(ncm.lfMessageFont, text_face, 15, FW_NORMAL);
-    ui.bold = make_font(ncm.lfMessageFont, text_face, 16, text_font ? FW_NORMAL : FW_SEMIBOLD);
-    ui.title = make_font(ncm.lfMessageFont, chinese ? L"Microsoft YaHei UI" : title_font ? L"Cinzel" : nullptr, 28, FW_BOLD);
+    ui.base_font = ncm.lfMessageFont;
+    make_fonts();
     Gdiplus::GdiplusStartupInput gdiplus_input;
     ULONG_PTR gdiplus = 0;
     Gdiplus::GdiplusStartup(&gdiplus, &gdiplus_input, nullptr);
