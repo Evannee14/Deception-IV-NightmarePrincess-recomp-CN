@@ -67,6 +67,12 @@ or the upstream page.*
 
 *The game, update, DLC and mod folders are only read, never changed. Run the setup again any time to change them.*
 
+**便携：** 与程序文件夹放在同一上级文件夹中的游戏、补丁和存档文件夹，会以相对路径记录，整体移动或复制到其他位置（或其他电脑）后仍可直接运行。
+
+***Portable:** folders kept beside the program's folder (in the same parent folder), such as the game, the mod and
+the saves, are recorded as relative paths, so the whole set can be moved or copied elsewhere, even to another PC,
+and still runs.*
+
 ## 切换语言 · Languages
 
 - **界面语言：** 安装程序中的“中文界面 / English UI”按钮，或 `settings.ini` 中的 `ui_language=`（`auto`、`en`、`zh-CN`）。

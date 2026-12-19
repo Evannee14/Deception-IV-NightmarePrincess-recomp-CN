@@ -283,8 +283,21 @@ std::wstring strip(const std::wstring& s) {
     return s.substr(a, s.find_last_not_of(ws) - a + 1);
 }
 
+// deception: how paths.ini keeps a folder: relative to the release folder when it is inside that
+// folder's parent (beside the release, as when they are kept and moved together: a portable
+// install), else absolute, so moving the release alone keeps folders elsewhere. The launcher and
+// read_paths take a relative value as relative to the release folder.
+std::string stored(const fs::path& folder, const fs::path& root) {
+    const fs::path f = clean(folder), r = clean(root);
+    fs::path rel;
+    if (r.has_parent_path() && r.parent_path() != r && inside(f, r.parent_path()))
+        rel = f.lexically_relative(r);
+    return narrow(text(rel.empty() ? f : rel));
+}
+
 void write_paths(const fs::path& ini, const fs::path& game, const fs::path& update, const fs::path& save,
                  const fs::path& dlc, const fs::path& mod) {
+    const fs::path root = ini.parent_path();
 #ifdef _WIN32
     const std::string setup = "deception-setup.exe";
 #else
@@ -298,13 +311,14 @@ void write_paths(const fs::path& ini, const fs::path& game, const fs::path& upda
                     "; dlc: optional, one more folder of DLC (e.g. shadPS4's addcont), next to save's addcont." + nl +
                     "; mod: optional, a mod folder (mod.ini and archive folders, e.g. the Chinese translation)," + nl +
                     ";      laid over the game's archives. Only ever read." + nl +
+                    "; Folders beside this one are kept relative to it, so the whole set can be moved together." + nl +
                     "; Shader caches: the shaders folder next to the game's exe (cache=<folder> moves them)." + nl +
                     "[paths]" + nl +
-                    "game=" + narrow(text(game)) + nl +
-                    (update.empty() ? std::string() : "update=" + narrow(text(update)) + nl) +
-                    "save=" + narrow(text(save)) + nl +
-                    (dlc.empty() ? std::string() : "dlc=" + narrow(text(dlc)) + nl) +
-                    (mod.empty() ? std::string() : "mod=" + narrow(text(mod)) + nl));
+                    "game=" + stored(game, root) + nl +
+                    (update.empty() ? std::string() : "update=" + stored(update, root) + nl) +
+                    "save=" + stored(save, root) + nl +
+                    (dlc.empty() ? std::string() : "dlc=" + stored(dlc, root) + nl) +
+                    (mod.empty() ? std::string() : "mod=" + stored(mod, root) + nl));
 }
 
 // The key of a settings.ini line ("key=value", gpu/shim/deception_settings.cpp), lower case; empty
