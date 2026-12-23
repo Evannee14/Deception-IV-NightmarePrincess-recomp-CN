@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Deception IV: The Nightmare Princess",
-  "repo": "rcostanza/Deception-IV-NightmarePrincess-recomp",
+  "repo": "Evannee14/Deception-IV-NightmarePrincess-recomp-CN",
   "game": {
     "kind": "folder",
     "label": "Your decrypted dump of the PS4 game (CUSA02859): the folder with eboot.bin, sce_module, sce_sys and FILE_PS4. Keep its update (1.01) next to it as <folder>-patch, as shadPS4 does, and it is used too.",

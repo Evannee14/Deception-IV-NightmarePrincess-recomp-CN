@@ -12,17 +12,17 @@ program, no emulator while you play. The game's text, fonts and menu pictures co
 of the PS3 release, carried over to the PS4 version; the setup, the launcher and the in-game pages are in Chinese
 too.*
 
-本项目是 [rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp)
+本项目是 [realbra/Deception-IV-NightmarePrincess-recomp](https://github.com/realbra/Deception-IV-NightmarePrincess-recomp)
 的分支。原项目的完整说明（功能、按键、构建方法、技术细节等）见 [README_UPSTREAM.md](README_UPSTREAM.md) 或原项目页面。
 
-*A fork of [rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp).
+*A fork of [realbra/Deception-IV-NightmarePrincess-recomp](https://github.com/realbra/Deception-IV-NightmarePrincess-recomp).
 For the full documentation (features, controls, building, how it works), see [README_UPSTREAM.md](README_UPSTREAM.md)
 or the upstream page.*
 
-> **发布版尚未提供。** 中文汉化属于 PS3 版的汉化作者，我们正在联系作者取得授权；取得授权后才会发布含中文补丁的版本。
+> **发布版尚未提供。** 中文汉化的作者 [斑鳩さつき](https://space.bilibili.com/482522) 已同意授权，并即将推出更新版汉化；发布版将在适配更新版后提供。
 >
-> ***No release yet.** The Chinese translation belongs to the PS3 release's translators, whom we are contacting;
-> the release with the Chinese translation comes once they agree.*
+> ***No release yet.** The translation's author, [斑鳩さつき](https://space.bilibili.com/482522), has given permission
+> and is about to publish an updated translation; the release comes once this edition works with it.*
 >
 > **本程序不含游戏本体。** 需要你自己的游戏文件。
 >
@@ -49,8 +49,8 @@ or the upstream page.*
 
 ## 安装 · Install
 
-1. 从 [发布页](../../releases) 下载发布包（取得授权后提供），解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
-   *Download the release from the [releases page](../../releases) (once the translators agree) and unpack it
+1. 从 [发布页](../../releases) 下载发布包（发布后提供），解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
+   *Download the release from the [releases page](../../releases) (once it is out) and unpack it
    anywhere.*
 2. 运行 `deception-setup.exe`。<br>
    *Run `deception-setup.exe`.*
@@ -150,9 +150,10 @@ in `C:\msys64`.*
 
 ## 鸣谢 · Credits
 
-- **原移植项目 · The original port**：[rcostanza/Deception-IV-NightmarePrincess-recomp](https://github.com/rcostanza/Deception-IV-NightmarePrincess-recomp)
+- **原移植项目 · The original port**：[realbra/Deception-IV-NightmarePrincess-recomp](https://github.com/realbra/Deception-IV-NightmarePrincess-recomp)
   （完整名单见 [README_UPSTREAM.md](README_UPSTREAM.md#credits-and-license) · full credits there）。
-- **中文翻译 · Chinese translation**：PS3 版民间汉化的作者（正在联系授权 · being contacted for permission）。
+- **中文汉化 · Chinese translation**（PS3 版 · PS3 release）：**[斑鳩さつき](https://space.bilibili.com/482522)**。
+  经作者授权使用 · used with the translator's permission.
 - [shadPS4](https://github.com/shadps4-emu/shadPS4)、[theatrhythm-fbl-pc](https://github.com/YAPhoa/theatrhythm-fbl-pc)。
 
 ## 许可与声明 · License and legal
