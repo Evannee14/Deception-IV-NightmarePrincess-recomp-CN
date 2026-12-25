@@ -500,7 +500,9 @@ void validate() {
     std::wstring mod = text_of(ui.mod.edit);
     std::wstring mod_name = mod.empty() ? L"" : setup::mod_name(mod);
     ui.mod.ok = mod.empty() || !mod_name.empty();
-    ui.mod.note = mod.empty()                            ? tr(L"Optional: none chosen")
+    const std::wstring bundled = mod.empty() ? setup::bundled_mod_name(ui.root) : L"";
+    ui.mod.note = !bundled.empty()                       ? tr(L"Included, nothing to choose: ") + bundled
+                  : mod.empty()                          ? tr(L"Optional: none chosen")
                   : !fs::is_directory(fs::path(mod), ec) ? tr(L"Folder not found")
                   : mod_name.empty()                     ? tr(L"Not a mod: no mod.ini or archive folders")
                                                          : tr(L"Mod found: ") + mod_name;

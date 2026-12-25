@@ -117,6 +117,7 @@ static const char *const chinese[][2] = {
     {"CHINESE TRANSLATION MOD (OPTIONAL)", "中文翻译补丁（可选）"},
     {"Not a mod: no mod.ini or archive folders", "不是补丁：缺少 mod.ini 或 archive 文件夹"},
     {"Mod found: ", "已找到补丁："},
+    {"Included, nothing to choose: ", "已内置，无需选择："},
     {"Select the translation mod folder (the one with mod.ini)", "选择翻译补丁文件夹（含 mod.ini 的文件夹）"},
     {"This folder isn't a mod (no mod.ini and archive folders):\n", "此文件夹不是补丁（缺少 mod.ini 和 archive 文件夹）：\n"},
     {"Play Game", "开始游戏"},

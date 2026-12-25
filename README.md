@@ -19,14 +19,9 @@ too.*
 For the full documentation (features, controls, building, how it works), see [README_UPSTREAM.md](README_UPSTREAM.md)
 or the upstream page.*
 
-> **发布版尚未提供。** 中文汉化的作者 [斑鳩さつき](https://space.bilibili.com/482522) 已同意授权，并即将推出更新版汉化；发布版将在适配更新版后提供。
->
-> ***No release yet.** The translation's author, [斑鳩さつき](https://space.bilibili.com/482522), has given permission
-> and is about to publish an updated translation; the release comes once this edition works with it.*
->
 > **本程序不含游戏本体。** 需要你自己的游戏文件。
 >
-> ***No game data is included.** You need your own copy of the game.*
+> ***The game itself is not included.** You need your own copy of it.*
 
 ## 内容 · What's in it
 
@@ -49,17 +44,16 @@ or the upstream page.*
 
 ## 安装 · Install
 
-1. 从 [发布页](../../releases) 下载发布包（发布后提供），解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
-   *Download the release from the [releases page](../../releases) (once it is out) and unpack it
-   anywhere.*
+1. 从 [发布页](../../releases) 下载 `Deception-IV-Chinese-windows-x64.zip`，解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
+   *Download `Deception-IV-Chinese-windows-x64.zip` from the [releases page](../../releases) and unpack it anywhere.*
 2. 运行 `deception-setup.exe`。<br>
    *Run `deception-setup.exe`.*
 3. 选择 **游戏文件夹**、**更新文件夹**、**DLC 文件夹**（可选）和 **存档文件夹**。已装过原版的话，这些会自动填好。<br>
    *Choose the **game**, **update**, **DLC** (optional) and **save** folders. With an existing install nearby they
    are filled in.*
-4. 在 **中文翻译补丁** 一栏选择发布包中的补丁文件夹（含 `mod.ini` 的文件夹）。留空则运行原版英文游戏。<br>
-   *In the **Chinese translation mod** row, choose the release's mod folder (the one with `mod.ini`). Left empty,
-   the original English game runs.*
+4. **中文翻译补丁** 一栏留空即可：中文补丁已包含在 `mods\zh-CN` 中，会自动加载。如需使用其他补丁，可在此选择其文件夹（含 `mod.ini`）。<br>
+   *Leave the **Chinese translation mod** row empty: the translation is included in `mods\zh-CN` and loads by
+   itself. To use another mod, choose its folder (the one with `mod.ini`) here.*
 5. 点“安装”，完成后点“开始游戏”。之后可直接运行 `deception.exe` 或桌面快捷方式。<br>
    *Press **Install**, then **Play Game**. Later, start `deception.exe` or the shortcut.*
 
@@ -133,8 +127,8 @@ in any letter case. See [src/runtime_mods.c](src/runtime_mods.c).*
   "日语" (Japanese): that choice is Chinese. The font is at the PS3 release's resolution.*
 - 中文界面需要系统中文字体（Windows 自带微软雅黑；Linux 需安装 Noto Sans CJK 或文泉驿）。<br>
   *The Chinese interface uses the system's CJK font (Microsoft YaHei on Windows; Noto Sans CJK or WenQuanYi on Linux).*
-- Linux 版安装程序暂为英文。<br>
-  *The Linux setup is in English for now.*
+- 发布版目前仅支持 Windows。<br>
+  *The release is for Windows only for now.*
 
 遇到问题请 [提交 issue](../../issues)，并附上存档文件夹 `log` 中的 `deception.log`（崩溃时为 `crash-*.log`）。
 

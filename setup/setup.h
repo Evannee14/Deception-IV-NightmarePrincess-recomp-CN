@@ -76,6 +76,9 @@ void set_ui_language(const std::filesystem::path& root, const std::filesystem::p
 // A mod folder's name (its mod.ini's name=, else the folder's name): a mod.ini and an archive folder
 // (archive00, archive001...: src/runtime_mods.c). Empty when `folder` is no mod.
 std::wstring mod_name(const std::filesystem::path& folder);
+// The name of the first enabled mod in `root`'s mods folder, which the launcher loads by itself (a
+// release can ship one there); empty when there is none.
+std::wstring bundled_mod_name(const std::filesystem::path& root);
 
 // The folder this exe is in.
 std::filesystem::path exe_folder();

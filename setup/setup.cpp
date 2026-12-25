@@ -439,23 +439,39 @@ std::wstring mod_name(const fs::path& folder) {
     return name && !name->empty() ? *name : clean(folder).filename().wstring();
 }
 
+// The folders in `root`'s mods folder, by name.
+static std::vector<fs::path> dropped_mods(const fs::path& root) {
+    std::vector<fs::path> dropped;
+    std::error_code ec;
+    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_directory(ec))
+            dropped.push_back(it->path());
+    std::sort(dropped.begin(), dropped.end());
+    return dropped;
+}
+
+std::wstring bundled_mod_name(const fs::path& root) {
+    for (const fs::path& mod : dropped_mods(root)) {
+        std::optional<std::wstring> enabled = read_setting(mod / L"mod.ini", L"enabled");
+        if (std::wstring name = mod_name(mod); !name.empty() && (!enabled || *enabled != L"0"))
+            return name;
+    }
+    return L"";
+}
+
 void pick_ui_language(const fs::path& root) {
     const char* set = std::getenv("DECEPTION_UI_LANGUAGE");
     if (set && set[0]) return;
     std::optional<std::wstring> value = read_setting(root / L"settings.ini", L"ui_language");
     auto chosen = [&] { return value && !value->empty() && *value != L"auto"; };
     // The mod paths.ini names, then those in mods\ by name, as the launcher passes them.
-    std::vector<fs::path> mods, dropped;
+    std::vector<fs::path> mods;
     try {
         if (auto paths = read_paths(root); paths && !paths->mod.empty())
             mods.push_back(paths->mod);
     } catch (const Error&) {
     }
-    std::error_code ec;
-    for (fs::directory_iterator it(root / L"mods", ec), end; !ec && it != end; it.increment(ec))
-        if (it->is_directory(ec))
-            dropped.push_back(it->path());
-    std::sort(dropped.begin(), dropped.end());
+    const std::vector<fs::path> dropped = dropped_mods(root);
     mods.insert(mods.end(), dropped.begin(), dropped.end());
     for (const fs::path& mod : mods) {
         if (chosen())
