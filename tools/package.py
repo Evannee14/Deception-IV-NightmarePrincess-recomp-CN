@@ -20,12 +20,14 @@ start deception.exe or the desktop shortcut it offers.
     release.txt     this release; the setup stamps the image it prepares with it (src/launcher.c)
     README.txt, LICENSE.txt
     recomplauncher.json  how RecompLauncher (recomplauncher.com) sets up, starts and configures the game
-    mods/<name>/    with --mod: a translation mod (mod.ini and its archive folders), which the launcher
-                    loads by itself; its README.txt then starts with the Chinese edition's notes
     licenses/       the licenses of the fonts embedded in deception (DejaVu Sans, Cinzel, Josefin Slab)
     prepare/        run.py, scripts/ and settings.example.ini, run by the setup;
                     prepare/python/ holds Python for it when --python names the python.org
                     "embeddable package" (folder or .zip); otherwise the player needs Python 3.10+.
+
+--mod FOLDER also writes out/Deception-IV-<folder>-mod.zip: a translation mod (mod.ini and its archive
+folders, src/runtime_mods.c) as a download of its own, never part of the release above. Players
+choose its folder in the setup, or unpack it into mods/ next to deception.exe.
 
 --debug packages for chasing a bug on someone's PC instead: the exes keep their debug info and
 diagnose/ holds the glitch kit (packaging/diagnose: start.bat arms the frame capture,
@@ -127,24 +129,43 @@ Needs Linux x86-64 with glibc 2.39 or newer (SteamOS 3.7, Ubuntu 24.04, Debian 1
 newer), python3 3.10+ for the setup, a CPU with AVX and a GPU with a Vulkan 1.3 driver.
 Source and license (GPL-2.0-or-later): see LICENSE.txt; the fonts' licenses are in licenses.
 """
-# Goes before README when a mod is shipped (--mod): the Simplified Chinese edition.
-MOD_README = """影牢 ～另一位公主～ PC 移植版 · 简体中文版
+# Goes before README on Windows: this fork is the Simplified Chinese edition.
+CHINESE_README = """影牢 ～另一位公主～ PC 移植版 · 简体中文版
 
 中文汉化：斑鳩さつき（https://space.bilibili.com/482522），经作者授权使用。
 Chinese translation by 斑鳩さつき, used with the translator's permission.
 
 需要你自己的美版 PS4 游戏（CUSA02859）解密文件和 1.01 更新（DLC 可选）。本程序不含游戏本体。
 
-1. 运行 deception-setup.exe，选择游戏、更新、DLC（可选）和存档文件夹，点“安装”。
-   中文补丁已包含在 mods 文件夹中，会自动加载，“中文翻译补丁”一栏留空即可。
-2. 点“开始游戏”，之后可直接运行 deception.exe 或桌面快捷方式。
-3. 如果游戏文字不是中文，请在游戏选项中把文字语言设为“日语”（中文替换的是日文）。
+中文汉化是单独下载的补丁：Deception-IV-zh-CN-mod.zip（与本程序在同一发布页）。
+
+1. 解压中文补丁，得到 zh-CN 文件夹。
+2. 运行 deception-setup.exe，选择游戏、更新、DLC（可选）和存档文件夹，在“中文翻译补丁”一栏
+   选择 zh-CN 文件夹，点“安装”。（也可以把 zh-CN 放进本文件夹的 mods 文件夹，会自动加载。）
+3. 点“开始游戏”，之后可直接运行 deception.exe 或桌面快捷方式。
+4. 如果游戏文字不是中文，请在游戏选项中把文字语言设为“日语”（中文替换的是日文）。
 
 更新：解压新版覆盖原文件夹，再运行一次 deception-setup.exe。
 F10 显示设置，F9 锐化，F4 退出。出现问题时，日志在存档文件夹的 log\\deception.log。
 
 ----------------------------------------------------------------------
 
+"""
+MOD_README = """影牢 ～另一位公主～ 中文汉化补丁（PC 移植版用）
+
+中文汉化：斑鳩さつき（https://space.bilibili.com/482522），经作者授权使用。
+Chinese translation by 斑鳩さつき, used with the translator's permission.
+
+需要 PC 移植版 · Needs the PC port:
+https://github.com/Evannee14/Deception-IV-NightmarePrincess-recomp-CN/releases
+
+安装：解压后运行 PC 移植版的 deception-setup.exe，在“中文翻译补丁”一栏选择 {name} 文件夹，点“安装”。
+也可以把 {name} 文件夹放进程序的 mods 文件夹，会自动加载。
+如果游戏文字不是中文，请在游戏选项中把文字语言设为“日语”。
+
+Install: unpack, run the port's deception-setup.exe, choose the {name} folder in the Chinese translation
+mod row and press Install. Or put the {name} folder in the program's mods folder: it loads by itself.
+If the game's text is not Chinese, set its text language to "日语" (Japanese).
 """
 PYTHON_NOTE = '\nThe setup needs Python 3.10 or newer (python.org) to prepare the game.'
 DEBUG_NOTE = """
@@ -312,15 +333,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--out', type=Path, help='the folder to fill (default dist)')
     p.add_argument('--python', type=Path, help='Python to ship with the setup: the python.org embeddable package (folder or .zip), Windows')
-    p.add_argument('--mod', type=Path, help='a translation mod to ship in mods/<its name>, Windows')
+    p.add_argument('--mod', type=Path, help='also write out/Deception-IV-<its name>-mod.zip from this translation mod folder')
     p.add_argument('--zip', action='store_true', help='also write out/<release>-windows-x64.zip (and <release>-symbols.zip)')
     p.add_argument('--debug', action='store_true', help='keep debug info in the exes and ship the diagnose/ kit')
     a = p.parse_args()
     bin_dir = Path(os.environ.get('MSYS2_ROOT', r'C:\msys64')) / 'clang64' / 'bin'
     if LINUX and a.python:
         raise SystemExit('--python is the Windows embeddable package; on Linux the setup runs the system python3.')
-    if a.mod and (LINUX or not (a.mod / 'mod.ini').is_file()):
-        raise SystemExit('--mod is for Windows releases.' if LINUX else f'{a.mod}: no mod.ini')
+    if a.mod and not (a.mod / 'mod.ini').is_file():
+        raise SystemExit(f'{a.mod}: no mod.ini')
     for exe in EXES:
         if not (PORT / 'out' / exe).is_file():
             raise SystemExit(f'out/{exe} not found: build first (bash build.sh).')
@@ -391,18 +412,11 @@ def main():
     if python.is_dir():
         shipped += [str(f.relative_to(out)).replace('\\', '/') for f in sorted(python.rglob('*')) if f.is_file()]
 
-    if a.mod:
-        # mod.ini and the archive folders only: what else is there (a build log) is not the player's.
-        mod = a.mod.resolve()
-        shutil.rmtree(out / 'mods' / mod.name, ignore_errors=True)
-        for f in [mod / 'mod.ini', *sorted(f for d in mod.glob('archive*') for f in d.rglob('*') if f.is_file())]:
-            ship(f, f'mods/{mod.name}/{f.relative_to(mod).as_posix()}')
-
     (out / 'release.txt').write_bytes(f'{release}\n'.encode())
     if LINUX:
         (out / 'README.txt').write_bytes(LINUX_README.format(release=release).encode())
     else:
-        (out / 'README.txt').write_bytes(((MOD_README if a.mod else '') + README).format(release=release, python_note='' if python.is_dir() else PYTHON_NOTE,
+        (out / 'README.txt').write_bytes((CHINESE_README + README).format(release=release, python_note='' if python.is_dir() else PYTHON_NOTE,
                                                        debug_note=DEBUG_NOTE if a.debug else '')
                                          .replace('\n', '\r\n').encode())
     ship(PORT / 'LICENSE', 'LICENSE.txt')
@@ -446,6 +460,16 @@ def main():
                 for exe in EXES:
                     z.write(PORT / 'out' / exe, exe)
             print(f'{symbols}: {symbols.stat().st_size / 2**20:.0f} MiB (not for players)')
+    if a.mod:
+        # mod.ini and the archive folders only: what else is there (a build log) is not the player's.
+        mod = a.mod.resolve()
+        archive = PORT / 'out' / f'Deception-IV-{mod.name}-mod.zip'
+        files = [mod / 'mod.ini', *sorted(f for d in mod.glob('archive*') for f in d.rglob('*') if f.is_file())]
+        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for f in files:
+                z.write(f, f'{mod.name}/{f.relative_to(mod).as_posix()}')
+            z.writestr('README.txt', MOD_README.format(name=mod.name).replace('\n', '\r\n'))
+        print(f'{archive}: {len(files)} files, {archive.stat().st_size / 2**20:.0f} MiB')
     return 0
 
 

@@ -44,16 +44,19 @@ or the upstream page.*
 
 ## 安装 · Install
 
-1. 从 [发布页](../../releases) 下载 `Deception-IV-Chinese-windows-x64.zip`，解压到任意文件夹，例如 `D:\Games\Deception-CN`。<br>
-   *Download `Deception-IV-Chinese-windows-x64.zip` from the [releases page](../../releases) and unpack it anywhere.*
+1. 从 [发布页](../../releases) 下载两个文件并分别解压：程序 `Deception-IV-Chinese-windows-x64.zip`（例如解压到
+   `D:\Games\Deception-CN`）和中文补丁 `Deception-IV-zh-CN-mod.zip`（得到 `zh-CN` 文件夹）。<br>
+   *Download two files from the [releases page](../../releases) and unpack each: the program,
+   `Deception-IV-Chinese-windows-x64.zip`, and the Chinese translation mod, `Deception-IV-zh-CN-mod.zip` (a `zh-CN`
+   folder).*
 2. 运行 `deception-setup.exe`。<br>
    *Run `deception-setup.exe`.*
 3. 选择 **游戏文件夹**、**更新文件夹**、**DLC 文件夹**（可选）和 **存档文件夹**。已装过原版的话，这些会自动填好。<br>
    *Choose the **game**, **update**, **DLC** (optional) and **save** folders. With an existing install nearby they
    are filled in.*
-4. **中文翻译补丁** 一栏留空即可：中文补丁已包含在 `mods\zh-CN` 中，会自动加载。如需使用其他补丁，可在此选择其文件夹（含 `mod.ini`）。<br>
-   *Leave the **Chinese translation mod** row empty: the translation is included in `mods\zh-CN` and loads by
-   itself. To use another mod, choose its folder (the one with `mod.ini`) here.*
+4. 在 **中文翻译补丁** 一栏选择 `zh-CN` 文件夹。也可以把它放进程序文件夹的 `mods` 文件夹，会自动加载。不使用补丁则运行原版英文游戏。<br>
+   *In the **Chinese translation mod** row, choose the `zh-CN` folder. Or put it in the `mods` folder of the program's
+   folder, where it loads by itself. Without the mod, the original English game runs.*
 5. 点“安装”，完成后点“开始游戏”。之后可直接运行 `deception.exe` 或桌面快捷方式。<br>
    *Press **Install**, then **Play Game**. Later, start `deception.exe` or the shortcut.*
 

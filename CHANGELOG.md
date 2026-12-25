@@ -5,6 +5,11 @@ Each release's section becomes the text of its GitHub release (`tools/release_no
 tagging: a tag without one does not publish. Keep each entry on one line: GitHub shows a line break
 in release text as a break.
 
+## v0.1-2
+
+- 中文汉化改为单独下载的补丁：`Deception-IV-zh-CN-mod.zip`，在安装程序的“中文翻译补丁”一栏选择，或放进 `mods` 文件夹自动加载。程序包不再内含汉化。
+- The Chinese translation is now a mod with a download of its own, `Deception-IV-zh-CN-mod.zip`: choose it in the setup's translation row, or put it in the `mods` folder, where it loads by itself. The program's zip no longer contains it.
+
 ## v0.1-1
 
 - 简体中文版首次发布：内置斑鳩さつき的中文汉化（2026 年 12 月更新版），剧情、菜单、陷阱说明、DLC 文本、界面图片和标题画面均为中文。
